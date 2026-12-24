@@ -1,0 +1,95 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app.config import SettingsStore
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "settings_store", SettingsStore(tmp_path / "settings.json"))
+    monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
+    with TestClient(main.app) as test_client:
+        yield test_client
+
+
+def test_index(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Sathish AI" in response.text
+
+
+def test_health_is_local_only(client, monkeypatch):
+    async def fake_ping(base_url):
+        return True
+
+    monkeypatch.setattr(main.ollama, "ping", fake_ping)
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["local_only"] is True
+    assert response.json()["ollama_connected"] is True
+
+
+def test_settings_round_trip(client):
+    payload = main.AppSettings(ai_name="Test AI", language="tamil").model_dump()
+    response = client.put("/api/settings", json=payload)
+    assert response.status_code == 200
+    assert client.get("/api/settings").json()["ai_name"] == "Test AI"
+    assert client.get("/api/settings").json()["language"] == "tamil"
+
+
+def test_pull_requires_confirmation(client):
+    response = client.post("/api/models/pull", json={"model": "qwen2.5:0.5b", "confirm": False})
+    assert response.status_code == 400
+
+
+def test_pull_rejects_models_outside_catalog(client):
+    response = client.post("/api/models/pull", json={"model": "large-model", "confirm": True})
+    assert response.status_code == 400
+
+
+def test_pull_enforces_ram_guard(client, monkeypatch):
+    monkeypatch.setattr(main, "detect_hardware", lambda path: {"ram_total_gb": 8})
+    response = client.post("/api/models/pull", json={"model": "qwen2.5:3b", "confirm": True})
+    assert response.status_code == 400
+    assert "16 GB" in response.json()["detail"]
+
+
+def test_chat_requires_latest_user_message(client):
+    response = client.post(
+        "/api/chat",
+        json={"messages": [{"role": "assistant", "content": "Hello"}]},
+    )
+    assert response.status_code == 400
+
+
+def test_chat_rejects_empty_messages(client):
+    response = client.post("/api/chat", json={"messages": []})
+    assert response.status_code == 422
+
+
+def test_chat_streams_installed_model(client, monkeypatch):
+    async def fake_list_models(base_url):
+        return [{"name": "qwen2.5:0.5b"}]
+
+    async def fake_stream_chat(base_url, payload):
+        assert payload["model"] == "qwen2.5:0.5b"
+        assert payload["messages"][0]["role"] == "system"
+        yield {"message": {"role": "assistant", "content": "Hello"}}
+        yield {"done": True}
+
+    monkeypatch.setattr(main.ollama, "list_models", fake_list_models)
+    monkeypatch.setattr(main.ollama, "stream_chat", fake_stream_chat)
+    response = client.post(
+        "/api/chat",
+        json={
+            "messages": [{"role": "user", "content": "Hi"}],
+            "model": "qwen2.5:0.5b",
+        },
+    )
+    assert response.status_code == 200
+    items = [json.loads(line) for line in response.text.splitlines() if line]
+    assert items[0]["message"]["content"] == "Hello"
+    assert items[-1]["done"] is True

@@ -1,5 +1,117 @@
 # SathishKannan Personal AI
 
-A private, local-first personal AI platform.
+A private, local-first personal AI platform for owner Sathish Kannan. Phase 1 provides hardware detection, an offline chat interface, local Ollama inference, model management, reasoning-mode prompts, and persistent settings.
 
-Phase 1 is under development.
+## Architecture
+
+Phase 1 uses:
+
+- Python 3.10+ and FastAPI for a local backend.
+- A lightweight HTML, CSS, and JavaScript interface with no external CDN dependencies.
+- Ollama on `127.0.0.1:11434` for CPU inference with quantized GGUF models.
+- Local JSON storage for settings in `data/settings.json`.
+- Loopback-only access on `127.0.0.1:8765`.
+
+The application does not call a commercial chat API. Ollama and the selected model must be installed before offline conversation works. Model downloads require explicit confirmation.
+
+## Hardware profile
+
+The recommended starting point for an Intel Core i3 with 8 GB RAM and no dedicated GPU is **Qwen 2.5 0.5B** with a **2048-token context**. Expect slow CPU responses and limited Tamil quality from very small models.
+
+| Total RAM | Recommended model | Context | Minimum RAM check |
+| --- | --- | --- | --- |
+| Under 6 GB | SmolLM2 360M | 1024 | 4 GB |
+| 6-11 GB | Qwen 2.5 0.5B | 2048 | 6 GB |
+| 12-15 GB | Qwen 2.5 1.5B | 2048 | 12 GB |
+| 16 GB or more | Qwen 2.5 3B | 4096 | 16 GB |
+
+Hardware is detected before recommendations and downloads. The Phase 1 download API rejects catalog models whose minimum RAM requirement exceeds total system RAM.
+
+## Windows installation
+
+1. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/). Enable **Add Python to PATH** during installation.
+2. Install [Ollama](https://ollama.com/download) for Windows.
+3. Open Command Prompt in the project folder and run:
+
+   ```bat
+   scripts\install_windows.bat
+   ```
+
+4. Start Ollama if it is not already running, then launch the application:
+
+   ```bat
+   scripts\launch_windows.bat
+   ```
+
+5. Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
+6. Open **Models**, review the hardware recommendation, and download a model only after approval.
+
+The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0` or expose the port to other networks.
+
+## Usage
+
+- **Chat:** select an installed model and a mode, type a message, and press Enter. Shift+Enter inserts a new line. Use **Stop** to cancel generation.
+- **Models:** review installed models and the hardware-aware catalog. Download and delete actions require confirmation.
+- **Settings:** customize the AI name, owner name, language, default model, context length, mode, response length, personality, and system instructions.
+- **Hardware:** inspect detected RAM, CPU, GPU, disk, and recommendations.
+- **New Chat:** clears the current in-memory conversation. Phase 1 does not persist conversation history.
+
+Supported prompt modes are Fast, Balanced, Deep Thinking, Research, Coding, and Agent planning. Agent mode only produces plans in Phase 1; it has no execution tools.
+
+## Offline operation
+
+After Ollama and a model are installed, chat works without internet access. The web interface loads all CSS and JavaScript locally. An internet connection is needed only to download Ollama, Python dependencies, or a model.
+
+## Project structure
+
+```text
+app/
+  main.py              FastAPI routes and prompt modes
+  catalog.py           Model catalog and hardware recommendations
+  config.py            Local settings storage
+  hardware.py          RAM, CPU, GPU, and disk detection
+  ollama.py            Ollama API client and streaming
+  schemas.py           Settings and request validation
+  static/              Offline web interface
+scripts/
+  install_windows.bat
+  launch_windows.bat
+  run_tests_windows.bat
+tests/                 Automated tests
+config.example.json    Configuration template
+requirements.txt       Runtime dependencies
+DEVELOPMENT_STATUS.md  Phase status and known issues
+USER_MANUAL.md         End-user guide
+SECURITY.md            Privacy and safety controls
+TROUBLESHOOTING.md     Common problems
+LICENSES.md            Software and model licenses
+```
+
+## Tests
+
+```bat
+scripts\run_tests_windows.bat
+```
+
+Or, from an activated virtual environment:
+
+```bat
+python -m pytest -q
+```
+
+Tests do not download models or require Ollama.
+
+## Backup and recovery
+
+Back up the `data/` folder to preserve settings. Phase 1 stores no conversation history, so there are no chat transcripts to back up. Reinstall dependencies with `scripts\install_windows.bat` if the virtual environment is damaged.
+
+## Security and licenses
+
+See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Phase 1 has no file access, terminal execution, web research, or autonomous tools. Model output must always be treated as untrusted text.
+
+## Current limitations
+
+- No persistent conversation history or long-term memory yet.
+- No document, OCR, coding-agent, web-research, voice, or vision modules yet.
+- Small models can produce incorrect answers, especially in Tamil.
+- Real model inference has not been verified in the development sandbox; see `DEVELOPMENT_STATUS.md`.

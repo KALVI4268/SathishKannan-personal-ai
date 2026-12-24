@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sathish AI</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar">
+      <div class="brand">
+        <div class="logo">SA</div>
+        <div class="brand-text">
+          <strong id="brand-name">Sathish AI</strong>
+          <small>Private local AI</small>
+        </div>
+      </div>
+      <button id="new-chat" class="primary full-width">+ New Chat</button>
+      <nav class="main-nav">
+        <button data-view="chat" class="active">Chat</button>
+        <button data-view="models">Models</button>
+        <button data-view="settings">Settings</button>
+        <button data-view="hardware">Hardware</button>
+      </nav>
+      <div class="sidebar-footer">
+        <span id="ollama-status" class="status-dot">Checking Ollama...</span>
+        <button id="theme-toggle" class="secondary full-width">Dark mode</button>
+        <button id="sidebar-toggle" class="secondary full-width">Collapse sidebar</button>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <button id="menu-toggle" class="secondary icon-button" aria-label="Toggle sidebar">☰</button>
+        <div>
+          <h1 id="view-title">Chat</h1>
+          <p id="view-subtitle">Offline local conversation</p>
+        </div>
+        <span class="local-badge">Local only</span>
+      </header>
+      <section id="view-chat" class="view active">
+        <div id="messages" class="messages">
+          <div class="welcome">
+            <h2>Welcome, Sathish</h2>
+            <p>Start a private conversation with a model running on this computer.</p>
+            <p>Install Ollama and a small model from the Models page before sending a message.</p>
+          </div>
+        </div>
+        <div class="composer">
+          <div class="composer-options">
+            <label>Model <select id="model-select"><option value="">No models installed</option></select></label>
+            <label>Mode
+              <select id="mode-select">
+                <option value="fast">Fast</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="deep_thinking">Deep Thinking</option>
+                <option value="research">Research</option>
+                <option value="coding">Coding</option>
+                <option value="agent">Agent planning</option>
+              </select>
+            </label>
+          </div>
+          <div class="input-row">
+            <textarea id="message-input" rows="3" placeholder="Type a message in Tamil, English, or Hindi..."></textarea>
+            <div class="input-actions">
+              <button id="send-button" class="primary">Send</button>
+              <button id="stop-button" class="danger" hidden>Stop</button>
+            </div>
+          </div>
+          <div id="chat-status" class="status-line">Enter to send. Shift+Enter for a new line.</div>
+        </div>
+      </section>
+      <section id="view-models" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Local models</h2>
+            <p>Hardware detection happens before recommendations. Downloads always require confirmation.</p>
+          </div>
+          <button id="refresh-models" class="secondary">Refresh</button>
+        </div>
+        <div id="model-status" class="status-line"></div>
+        <h3>Installed</h3>
+        <div id="installed-models" class="card-list"></div>
+        <h3>Phase 1 catalog</h3>
+        <div id="catalog-models" class="card-list"></div>
+      </section>
+      <section id="view-settings" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Settings</h2>
+            <p>Your identity, language, model, and response preferences are stored locally.</p>
+          </div>
+        </div>
+        <form id="settings-form" class="settings-form">
+          <label>AI name <input id="settings-ai-name" maxlength="40" required></label>
+          <label>Owner name <input id="settings-owner-name" maxlength="80" required></label>
+          <label>Language
+            <select id="settings-language">
+              <option value="auto">Detect automatically</option>
+              <option value="english">English</option>
+              <option value="tamil">Tamil</option>
+              <option value="hindi">Hindi</option>
+            </select>
+          </label>
+          <label>Default model <select id="settings-default-model"></select></label>
+          <label>Context length
+            <select id="settings-context-length">
+              <option value="1024">1024 tokens</option>
+              <option value="2048">2048 tokens</option>
+              <option value="4096">4096 tokens</option>
+            </select>
+          </label>
+          <label>Default mode
+            <select id="settings-mode">
+              <option value="fast">Fast</option>
+              <option value="balanced">Balanced</option>
+              <option value="deep_thinking">Deep Thinking</option>
+              <option value="research">Research</option>
+              <option value="coding">Coding</option>
+              <option value="agent">Agent planning</option>
+            </select>
+          </label>
+          <label>Response length
+            <select id="settings-response-length">
+              <option value="short">Short</option>
+              <option value="medium">Medium</option>
+              <option value="long">Long</option>
+            </select>
+          </label>
+          <label class="full-field">Personality <input id="settings-personality" maxlength="500"></label>
+          <label class="full-field">Additional system instructions <textarea id="settings-system-instructions" rows="4" maxlength="2000"></textarea></label>
+          <div class="form-actions full-field">
+            <button type="submit" class="primary">Save settings</button>
+            <span id="settings-status" class="status-line"></span>
+          </div>
+        </form>
+      </section>
+      <section id="view-hardware" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Hardware</h2>
+            <p>Detected locally to protect low-end computers from oversized models.</p>
+          </div>
+          <button id="refresh-hardware" class="secondary">Refresh</button>
+        </div>
+        <div id="hardware-info" class="card-list"></div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

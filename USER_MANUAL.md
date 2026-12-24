@@ -1,0 +1,67 @@
+# Sathish AI User Manual
+
+## Before first use
+
+Install Python 3.10+, Ollama, and the project dependencies. Run `scripts\install_windows.bat`, then `scripts\launch_windows.bat`. Open the local address shown by the launch script.
+
+## First conversation
+
+1. Open **Models**.
+2. Review the detected RAM and recommended model.
+3. Select **Download** for the recommended model and approve the download.
+4. Wait until the download finishes.
+5. Open **Chat**, select the installed model, and type a message.
+
+## Chat controls
+
+- **Enter** sends a message.
+- **Shift+Enter** starts a new line.
+- **Stop** cancels the current generation.
+- **New Chat** clears the current conversation.
+- The model selector lists only installed models.
+- The mode selector changes the system prompt and inference limits.
+
+Phase 1 conversations exist only in the current browser page. Closing or refreshing the page clears them.
+
+## Modes
+
+- **Fast:** shortest direct answers.
+- **Balanced:** clear answers with moderate detail.
+- **Deep Thinking:** step-by-step reasoning and assumption checks.
+- **Research:** separates facts from uncertainty and never invents citations.
+- **Coding:** focuses on code correctness, edge cases, and tests.
+- **Agent planning:** produces a plan only; Phase 1 cannot execute actions.
+
+## Models
+
+The catalog contains small quantized models supported by Ollama. The application checks total RAM before allowing a catalog download. Downloads and deletions always ask for confirmation.
+
+Do not download large models on an 8 GB computer. If responses become slow or the computer slows down, use a smaller model, reduce the context length, close other applications, or stop generation.
+
+## Settings
+
+Settings are saved in `data/settings.json`.
+
+- **AI name:** changes the displayed identity.
+- **Owner name:** personalizes the welcome screen.
+- **Language:** automatic detection, English, Tamil, or Hindi.
+- **Default model:** used for new chats unless another installed model is selected.
+- **Context length:** larger values use more memory and usually reduce speed.
+- **Response length:** short, medium, or long.
+- **Personality and system instructions:** owner-controlled behavior preferences.
+
+## Hardware panel
+
+The Hardware page reports total and available RAM, logical CPU count, detected Windows GPUs, disk space, and recommended model/context values. GPU detection uses Windows CIM through PowerShell.
+
+## Language support
+
+The interface accepts Tamil Unicode, English, and Hindi. Very small models have limited multilingual quality. Review important Tamil or Hindi answers carefully.
+
+## Backup
+
+Copy the `data/` folder to a safe location to back up settings. There is no Phase 1 conversation history to export.
+
+## Stopping the application
+
+Close the **Sathish AI Server** window. Ollama can remain running for future use or be closed from its own icon or terminal.
