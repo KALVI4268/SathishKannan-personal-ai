@@ -152,6 +152,13 @@
 - The pix2tex-disabled photo-to-LaTeX message now appears as info with hardware guidance instead of an error.
 - Thin themed scrollbars, visible focus outlines, button press feedback, placeholder colors, zebra question-table rows, rounded gallery images, and reduced-motion support.
 
+### Layout and sidebar audit
+
+- Page scrolling is locked so the left sidebar and right content no longer scroll together; each region scrolls independently.
+- The sidebar is fixed with only the navigation scrolling internally, while the brand, search, and footer stay visible.
+- The sidebar is more compact, and a search box with a magnifier icon filters menu items instantly, including group labels.
+- Dark mode and collapse controls are compact icon buttons at the top of the sidebar, with the theme icon reflecting the current mode; only the Ollama status remains in the footer.
+
 ## Remaining work
 
 - Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
@@ -172,7 +179,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **110 passed, 1 warning in 4.81s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **110 passed, 1 warning in 4.93s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.

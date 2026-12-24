@@ -11,6 +11,10 @@
 <body>
   <div class="app-shell">
     <aside id="sidebar">
+      <div class="sidebar-tools">
+        <button id="theme-toggle" class="secondary icon-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">🌙</button>
+        <button id="sidebar-toggle" class="secondary icon-button" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">⟨⟨</button>
+      </div>
       <div class="brand">
         <div class="logo">SA</div>
         <div class="brand-text">
@@ -19,6 +23,10 @@
         </div>
       </div>
       <button id="new-chat" class="primary full-width">+ New Chat</button>
+      <div class="nav-search">
+        <span class="nav-search-icon" aria-hidden="true">🔍</span>
+        <input id="nav-search" type="search" placeholder="Search menu..." aria-label="Search menu">
+      </div>
       <nav class="main-nav">
         <span class="nav-group">Conversation</span>
         <button data-view="chat" class="active">💬 Chat</button>
@@ -43,8 +51,6 @@
       </nav>
       <div class="sidebar-footer">
         <span id="ollama-status" class="status-dot">Checking Ollama...</span>
-        <button id="theme-toggle" class="secondary full-width">Dark mode</button>
-        <button id="sidebar-toggle" class="secondary full-width">Collapse sidebar</button>
       </div>
     </aside>
     <main>

@@ -744,3 +744,81 @@ body .katex-display > .katex {
     transition: none !important;
   }
 }
+
+/* Layout audit: independent scrolling and compact sidebar with menu search */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
+
+.app-shell {
+  height: 100vh;
+  min-height: 0;
+}
+
+main {
+  overflow: hidden;
+}
+
+#sidebar {
+  width: 232px;
+  flex-basis: 232px;
+  padding: 14px;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.main-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  gap: 4px;
+}
+
+.main-nav button {
+  padding: 7px 10px;
+  font-size: 14px;
+}
+
+.nav-group {
+  margin: 10px 4px 2px;
+}
+
+.nav-search {
+  position: relative;
+}
+
+.nav-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.nav-search input {
+  padding-left: 30px;
+  font-size: 13px;
+}
+
+/* Sidebar tools: icon buttons at the top instead of bottom buttons */
+.sidebar-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sidebar-tools .icon-button {
+  padding: 6px 9px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+}
