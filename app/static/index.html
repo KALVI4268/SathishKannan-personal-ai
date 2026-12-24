@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sathish AI</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="sidebar">
+      <div class="brand">
+        <div class="logo">SA</div>
+        <div class="brand-text">
+          <strong id="brand-name">Sathish AI</strong>
+          <small>Private local AI</small>
+        </div>
+      </div>
+      <button id="new-chat" class="primary full-width">+ New Chat</button>
+      <nav class="main-nav">
+        <button data-view="chat" class="active">Chat</button>
+        <button data-view="history">History</button>
+        <button data-view="memory">Memory</button>
+        <button data-view="knowledge">Knowledge</button>
+        <button data-view="files">Files</button>
+        <button data-view="coding">Coding</button>
+        <button data-view="tasks">Tasks</button>
+        <button data-view="research">Research</button>
+        <button data-view="models">Models</button>
+        <button data-view="settings">Settings</button>
+        <button data-view="hardware">Hardware</button>
+      </nav>
+      <div class="sidebar-footer">
+        <span id="ollama-status" class="status-dot">Checking Ollama...</span>
+        <button id="theme-toggle" class="secondary full-width">Dark mode</button>
+        <button id="sidebar-toggle" class="secondary full-width">Collapse sidebar</button>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <button id="menu-toggle" class="secondary icon-button" aria-label="Toggle sidebar">☰</button>
+        <div>
+          <h1 id="view-title">Chat</h1>
+          <p id="view-subtitle">Offline local conversation</p>
+        </div>
+        <span class="local-badge">Local only</span>
+      </header>
+      <section id="view-chat" class="view active">
+        <div id="messages" class="messages">
+          <div class="welcome">
+            <h2>Welcome, Sathish</h2>
+            <p>Start a private conversation with a model running on this computer.</p>
+            <p>Install Ollama and a small model from the Models page before sending a message.</p>
+          </div>
+        </div>
+        <div class="composer">
+          <div class="composer-options">
+            <label>Model <select id="model-select"><option value="">No models installed</option></select></label>
+            <label>Mode
+              <select id="mode-select">
+                <option value="fast">Fast</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="deep_thinking">Deep Thinking</option>
+                <option value="research">Research</option>
+                <option value="coding">Coding</option>
+                <option value="agent">Agent planning</option>
+              </select>
+            </label>
+            <label class="checkbox-label"><input type="checkbox" id="use-rag"> Use memory</label>
+          </div>
+          <div class="input-row">
+            <textarea id="message-input" rows="3" placeholder="Type a message in Tamil, English, or Hindi..."></textarea>
+            <div class="input-actions">
+              <button id="send-button" class="primary">Send</button>
+              <button id="stop-button" class="danger" hidden>Stop</button>
+            </div>
+          </div>
+          <div id="chat-status" class="status-line">Enter to send. Shift+Enter for a new line.</div>
+        </div>
+      </section>
+      <section id="view-models" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Local models</h2>
+            <p>Hardware detection happens before recommendations. Downloads always require confirmation.</p>
+          </div>
+          <button id="refresh-models" class="secondary">Refresh</button>
+        </div>
+        <div id="model-status" class="status-line"></div>
+        <h3>Installed</h3>
+        <div id="installed-models" class="card-list"></div>
+        <h3>Phase 1 catalog</h3>
+        <div id="catalog-models" class="card-list"></div>
+      </section>
+      <section id="view-history" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Conversation history</h2>
+            <p>Conversations are saved locally in SQLite.</p>
+          </div>
+          <button id="refresh-history" class="secondary">Refresh</button>
+        </div>
+        <div id="history-status" class="status-line"></div>
+        <div id="conversation-list" class="card-list"></div>
+      </section>
+      <section id="view-memory" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Personal memory</h2>
+            <p>Owner-controlled long-term memory. Edit, delete, search, or export anytime.</p>
+          </div>
+          <button id="memory-export" class="secondary">Export backup</button>
+        </div>
+        <form id="memory-form" class="settings-form">
+          <label>Type
+            <select id="memory-kind">
+              <option value="personal">Personal</option>
+              <option value="preference">Preference</option>
+              <option value="project">Project</option>
+              <option value="task">Task</option>
+            </select>
+          </label>
+          <label class="full-field">Memory <textarea id="memory-content" rows="3" maxlength="8000" required></textarea></label>
+          <div class="form-actions full-field">
+            <button type="submit" class="primary">Add memory</button>
+            <span id="memory-status" class="status-line"></span>
+          </div>
+        </form>
+        <div class="panel-header">
+          <input id="memory-search" placeholder="Search memory">
+          <button id="memory-search-button" class="secondary">Search</button>
+        </div>
+        <div id="memory-list" class="card-list"></div>
+      </section>
+      <section id="view-knowledge" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Knowledge base</h2>
+            <p>Local documents and facts used by optional RAG retrieval.</p>
+          </div>
+        </div>
+        <form id="knowledge-form" class="settings-form">
+          <label>Title <input id="knowledge-title" maxlength="200" required></label>
+          <label>Source <input id="knowledge-source" maxlength="500"></label>
+          <label class="full-field">Content <textarea id="knowledge-content" rows="4" maxlength="20000" required></textarea></label>
+          <div class="form-actions full-field">
+            <button type="submit" class="primary">Add knowledge</button>
+            <span id="knowledge-status" class="status-line"></span>
+          </div>
+        </form>
+        <div class="panel-header">
+          <input id="knowledge-search" placeholder="Search knowledge">
+          <button id="knowledge-search-button" class="secondary">Search</button>
+        </div>
+        <div id="knowledge-list" class="card-list"></div>
+      </section>
+      <section id="view-files" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Documents</h2>
+            <p>Files stay inside the local data/documents folder. OCR is optional.</p>
+          </div>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">Relative file or folder path <input id="document-path" placeholder="note.pdf or ."></label>
+          <label class="checkbox-label"><input type="checkbox" id="document-ocr"> Enable OCR</label>
+          <div class="form-actions">
+            <button id="document-process" class="primary">Process file</button>
+            <button id="document-batch" class="secondary">Batch folder</button>
+          </div>
+          <label class="full-field">Text for summary or question parsing <textarea id="document-text" rows="5"></textarea></label>
+          <div class="form-actions">
+            <button id="document-summarize" class="secondary">Summarize text</button>
+            <button id="document-parse" class="secondary">Parse questions</button>
+          </div>
+          <label class="full-field">Search file names <input id="document-search"></label>
+          <div class="form-actions">
+            <button id="document-search-button" class="secondary">Search</button>
+          </div>
+        </div>
+        <div id="document-status" class="status-line"></div>
+        <pre id="document-result" class="document-result"></pre>
+      </section>
+      <section id="view-coding" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Coding workspace</h2>
+            <p>Restricted source paths. Backups are required before overwriting or deleting files.</p>
+          </div>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">Workspace path <input id="workspace-path" placeholder="app/file.py"></label>
+          <div class="form-actions">
+            <button id="workspace-list" class="secondary">List files</button>
+            <button id="workspace-load" class="primary">Load file</button>
+          </div>
+          <label class="full-field">File content <textarea id="workspace-content" rows="10"></textarea></label>
+          <div class="form-actions">
+            <button id="workspace-preview" class="secondary">Preview diff</button>
+            <button id="workspace-write" class="primary">Write with backup</button>
+            <button id="workspace-delete" class="danger">Delete with backup</button>
+          </div>
+          <label class="full-field">Approved command <input id="workspace-command" placeholder="python -m pytest -q"></label>
+          <div class="form-actions">
+            <button id="workspace-run" class="secondary">Run approved command</button>
+          </div>
+        </div>
+        <div id="workspace-status" class="status-line"></div>
+        <pre id="workspace-result" class="document-result"></pre>
+      </section>
+      <section id="view-tasks" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Tasks and automation</h2>
+            <p>Every step requires approval. Schedules only run pre-approved commands.</p>
+          </div>
+          <button id="task-refresh" class="secondary">Refresh</button>
+        </div>
+        <form id="task-form" class="settings-form">
+          <label class="full-field">Task title <input id="task-title" required></label>
+          <label class="full-field">Steps JSON <textarea id="task-steps" rows="4">[{"action":"manual","description":"Review"}]</textarea></label>
+          <div class="form-actions full-field"><button type="submit" class="primary">Create task</button><span id="task-status" class="status-line"></span></div>
+        </form>
+        <div id="task-list" class="card-list"></div>
+        <h3>Schedules</h3>
+        <form id="schedule-form" class="settings-form">
+          <label>Name <input id="schedule-name" required></label>
+          <label>Command <input id="schedule-command" placeholder="python -m pytest -q" required></label>
+          <label>Interval seconds <input id="schedule-interval" type="number" value="3600" min="30"></label>
+          <label class="checkbox-label"><input id="schedule-auto" type="checkbox"> Auto-approved</label>
+          <div class="form-actions full-field"><button type="submit" class="primary">Create schedule</button></div>
+        </form>
+        <div class="form-actions">
+          <button id="automation-due" class="secondary">Run due schedules</button>
+          <button id="automation-start" class="secondary">Start scheduler</button>
+          <button id="automation-stop" class="secondary">Stop scheduler</button>
+        </div>
+        <div id="schedule-list" class="card-list"></div>
+        <h3>Logs</h3>
+        <pre id="task-logs" class="document-result"></pre>
+      </section>
+      <section id="view-research" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Web research</h2>
+            <p>Public pages only. Private networks, local files, credentials, and memory are never sent.</p>
+          </div>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">Research query <input id="research-query"></label>
+          <div class="form-actions full-field"><button id="research-run" class="primary">Run research</button></div>
+          <label class="full-field">Public page URL <input id="research-url" placeholder="https://example.com"></label>
+          <div class="form-actions full-field"><button id="research-fetch" class="secondary">Fetch page</button></div>
+        </div>
+        <div id="research-status" class="status-line"></div>
+        <pre id="research-result" class="document-result"></pre>
+      </section>
+      <section id="view-settings" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Settings</h2>
+            <p>Your identity, language, model, and response preferences are stored locally.</p>
+          </div>
+        </div>
+        <form id="settings-form" class="settings-form">
+          <label>AI name <input id="settings-ai-name" maxlength="40" required></label>
+          <label>Owner name <input id="settings-owner-name" maxlength="80" required></label>
+          <label>Language
+            <select id="settings-language">
+              <option value="auto">Detect automatically</option>
+              <option value="english">English</option>
+              <option value="tamil">Tamil</option>
+              <option value="hindi">Hindi</option>
+            </select>
+          </label>
+          <label>Default model <select id="settings-default-model"></select></label>
+          <label>Context length
+            <select id="settings-context-length">
+              <option value="1024">1024 tokens</option>
+              <option value="2048">2048 tokens</option>
+              <option value="4096">4096 tokens</option>
+            </select>
+          </label>
+          <label>Default mode
+            <select id="settings-mode">
+              <option value="fast">Fast</option>
+              <option value="balanced">Balanced</option>
+              <option value="deep_thinking">Deep Thinking</option>
+              <option value="research">Research</option>
+              <option value="coding">Coding</option>
+              <option value="agent">Agent planning</option>
+            </select>
+          </label>
+          <label>Response length
+            <select id="settings-response-length">
+              <option value="short">Short</option>
+              <option value="medium">Medium</option>
+              <option value="long">Long</option>
+            </select>
+          </label>
+          <label class="full-field">Personality <input id="settings-personality" maxlength="500"></label>
+          <label class="full-field">Additional system instructions <textarea id="settings-system-instructions" rows="4" maxlength="2000"></textarea></label>
+          <div class="form-actions full-field">
+            <button type="submit" class="primary">Save settings</button>
+            <span id="settings-status" class="status-line"></span>
+          </div>
+        </form>
+      </section>
+      <section id="view-hardware" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Hardware</h2>
+            <p>Detected locally to protect low-end computers from oversized models.</p>
+          </div>
+          <button id="refresh-hardware" class="secondary">Refresh</button>
+        </div>
+        <div id="hardware-info" class="card-list"></div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

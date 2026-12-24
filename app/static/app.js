@@ -1,0 +1,1064 @@
+const byId = (id) => document.getElementById(id);
+
+const state = {
+  settings: null,
+  modelsData: null,
+  hardware: null,
+  messages: [],
+  currentConversationId: null,
+  streaming: false,
+  abortController: null,
+};
+
+const viewDetails = {
+  chat: ["Chat", "Offline local conversation"],
+  history: ["History", "Locally saved conversations"],
+  memory: ["Memory", "Owner-controlled long-term memory"],
+  knowledge: ["Knowledge", "Local knowledge base and RAG retrieval"],
+  files: ["Files", "Local document processing and batch jobs"],
+  coding: ["Coding", "Restricted workspace, diffs, backups, and approved commands"],
+  tasks: ["Tasks", "Approved task steps, checkpoints, and schedules"],
+  research: ["Research", "Public web sources, verification, and citations"],
+  models: ["Models", "Install, recommend, and remove local models"],
+  settings: ["Settings", "Identity, language, and inference preferences"],
+  hardware: ["Hardware", "Detected resources and safe model choices"],
+};
+
+function makeElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function setStatus(id, message, isError = false) {
+  const element = byId(id);
+  element.textContent = message;
+  element.classList.toggle("error", isError);
+}
+
+async function request(url, options = {}) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    let message = `Request failed: HTTP ${response.status}`;
+    try {
+      const data = await response.json();
+      if (data.detail) {
+        message = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+      }
+    } catch {
+    }
+    throw new Error(message);
+  }
+  return response;
+}
+
+async function readNdjson(response, onItem) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (line.trim()) onItem(JSON.parse(line));
+    }
+  }
+  if (buffer.trim()) onItem(JSON.parse(buffer));
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  byId("theme-toggle").textContent = theme === "dark" ? "Light mode" : "Dark mode";
+}
+
+function initTheme() {
+  const saved = localStorage.getItem("theme");
+  const theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  applyTheme(theme);
+}
+
+function showView(name) {
+  document.querySelectorAll(".view").forEach((view) => {
+    view.classList.toggle("active", view.id === `view-${name}`);
+  });
+  document.querySelectorAll(".main-nav button").forEach((button) => {
+    button.classList.toggle("active", button.dataset.view === name);
+  });
+  byId("view-title").textContent = viewDetails[name][0];
+  byId("view-subtitle").textContent = viewDetails[name][1];
+}
+
+function showWelcome() {
+  const container = byId("messages");
+  container.replaceChildren();
+  const welcome = makeElement("div", "welcome");
+  welcome.append(
+    makeElement("h2", "", `Welcome, ${state.settings?.owner_name || "Sathish"}`),
+    makeElement("p", "", "Start a private conversation with a model running on this computer."),
+    makeElement("p", "", "Install Ollama and a small model from the Models page before sending a message."),
+  );
+  container.append(welcome);
+}
+
+function messageBubble(role, content) {
+  const bubble = makeElement("div", `message ${role}`);
+  const label = role === "user" ? "You" : state.settings?.ai_name || "AI";
+  bubble.append(makeElement("span", "message-label", label), makeElement("span", "message-content", content));
+  return bubble;
+}
+
+function appendMessage(role, content) {
+  const container = byId("messages");
+  container.querySelector(".welcome")?.remove();
+  const bubble = messageBubble(role, content);
+  container.append(bubble);
+  container.scrollTop = container.scrollHeight;
+  return { bubble, text: bubble.querySelector(".message-content") };
+}
+
+function renderMessages() {
+  if (!state.messages.length) {
+    showWelcome();
+    return;
+  }
+  const container = byId("messages");
+  container.replaceChildren();
+  for (const message of state.messages) container.append(messageBubble(message.role, message.content));
+  container.scrollTop = container.scrollHeight;
+}
+
+async function loadHealth() {
+  try {
+    const response = await request("/api/health");
+    const data = await response.json();
+    const status = byId("ollama-status");
+    status.textContent = data.ollama_connected ? "Ollama connected" : "Ollama not running";
+    status.className = `status-dot ${data.ollama_connected ? "connected" : "disconnected"}`;
+  } catch {
+    const status = byId("ollama-status");
+    status.textContent = "Server unavailable";
+    status.className = "status-dot disconnected";
+  }
+}
+
+function renderHardware() {
+  const data = state.hardware;
+  const container = byId("hardware-info");
+  container.replaceChildren();
+  if (!data) return;
+  const items = [
+    ["Memory", `${data.ram_total_gb} GB total · ${data.ram_available_gb} GB available`],
+    ["Processor", `${data.processor} · ${data.cpu_count} logical CPUs`],
+    ["GPU", data.gpus.length ? data.gpus.join(", ") : "No dedicated GPU detected"],
+    ["Disk", `${data.disk_free_gb} GB free of ${data.disk_total_gb} GB`],
+    ["Recommended model", data.recommended_model],
+    ["Recommended context", `${data.recommended_context_length} tokens`],
+    ["Platform", data.platform],
+  ];
+  for (const [label, value] of items) {
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", label), makeElement("p", "", value));
+    container.append(card);
+  }
+}
+
+async function loadHardware() {
+  try {
+    const response = await request("/api/hardware");
+    state.hardware = await response.json();
+    renderHardware();
+  } catch (error) {
+    setStatus("model-status", error.message, true);
+  }
+}
+
+function installedNames() {
+  const installed = state.modelsData?.installed || [];
+  return new Set(installed.map((model) => model.name || model.model));
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return "";
+  const gigabytes = bytes / (1024 ** 3);
+  if (gigabytes >= 1) return `${gigabytes.toFixed(1)} GB`;
+  return `${(bytes / (1024 ** 2)).toFixed(0)} MB`;
+}
+
+function renderModels() {
+  const installedContainer = byId("installed-models");
+  const catalogContainer = byId("catalog-models");
+  installedContainer.replaceChildren();
+  catalogContainer.replaceChildren();
+  const data = state.modelsData;
+  if (!data) return;
+  const installed = data.installed || [];
+  const names = installedNames();
+  if (!installed.length) {
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", "No models installed"), makeElement("p", "", "Choose a small catalog model below."));
+    installedContainer.append(card);
+  }
+  for (const model of installed) {
+    const name = model.name || model.model;
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", name));
+    if (model.size) card.append(makeElement("p", "", formatBytes(model.size)));
+    const actions = makeElement("div", "card-actions");
+    const remove = makeElement("button", "danger", "Delete");
+    remove.addEventListener("click", () => deleteModel(name));
+    actions.append(remove);
+    card.append(actions);
+    installedContainer.append(card);
+  }
+  for (const model of data.catalog || []) {
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", model.name));
+    const badges = makeElement("div");
+    badges.append(makeElement("span", "badge", `${model.parameters_b}B parameters`));
+    badges.append(makeElement("span", "badge", model.license));
+    if (model.id === data.recommended_model) badges.append(makeElement("span", "badge recommended", "Recommended"));
+    if (names.has(model.id)) badges.append(makeElement("span", "badge", "Installed"));
+    card.append(badges);
+    card.append(makeElement("p", "", model.description));
+    card.append(makeElement("p", "", `Languages: ${model.languages.join(", ")}`));
+    if (!names.has(model.id)) {
+      const actions = makeElement("div", "card-actions");
+      const download = makeElement("button", "primary", "Download");
+      download.addEventListener("click", () => pullModel(model.id));
+      actions.append(download);
+      card.append(actions);
+    }
+    catalogContainer.append(card);
+  }
+}
+
+function populateModelSelects() {
+  const data = state.modelsData;
+  const chatSelect = byId("model-select");
+  const defaultSelect = byId("settings-default-model");
+  chatSelect.replaceChildren();
+  defaultSelect.replaceChildren();
+  if (!data) return;
+  const installed = data.installed || [];
+  if (!installed.length) {
+    const option = makeElement("option", "", "Install a model first");
+    option.value = "";
+    chatSelect.append(option);
+    chatSelect.disabled = true;
+  } else {
+    chatSelect.disabled = false;
+    for (const model of installed) {
+      const name = model.name || model.model;
+      const option = makeElement("option", "", name);
+      option.value = name;
+      chatSelect.append(option);
+    }
+    const preferred = state.settings?.default_model;
+    if (installedNames().has(preferred)) chatSelect.value = preferred;
+  }
+  const options = new Map();
+  for (const model of data.catalog || []) options.set(model.id, model.name);
+  for (const model of installed) {
+    const name = model.name || model.model;
+    if (!options.has(name)) options.set(name, name);
+  }
+  for (const [value, label] of options) {
+    const option = makeElement("option", "", label);
+    option.value = value;
+    defaultSelect.append(option);
+  }
+  if (state.settings?.default_model && options.has(state.settings.default_model)) {
+    defaultSelect.value = state.settings.default_model;
+  }
+}
+
+async function loadModels() {
+  try {
+    const response = await request("/api/models");
+    state.modelsData = await response.json();
+    renderModels();
+    populateModelSelects();
+    setStatus(
+      "model-status",
+      state.modelsData.ollama_connected
+        ? "Ollama connected. Model actions are local."
+        : "Ollama is not running. Start Ollama to install models or chat.",
+      !state.modelsData.ollama_connected,
+    );
+  } catch (error) {
+    setStatus("model-status", error.message, true);
+  }
+}
+
+async function loadSettings() {
+  const response = await request("/api/settings");
+  state.settings = await response.json();
+  byId("settings-ai-name").value = state.settings.ai_name;
+  byId("settings-owner-name").value = state.settings.owner_name;
+  byId("settings-language").value = state.settings.language;
+  byId("settings-context-length").value = String(state.settings.context_length);
+  byId("settings-mode").value = state.settings.mode;
+  byId("settings-response-length").value = state.settings.response_length;
+  byId("settings-personality").value = state.settings.personality;
+  byId("settings-system-instructions").value = state.settings.system_instructions;
+  byId("mode-select").value = state.settings.mode;
+  byId("brand-name").textContent = state.settings.ai_name;
+  document.title = `${state.settings.ai_name} - Private local AI`;
+}
+
+async function loadConversations() {
+  try {
+    const response = await request("/api/conversations");
+    const conversations = await response.json();
+    const container = byId("conversation-list");
+    container.replaceChildren();
+    if (!conversations.length) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", "No saved conversations"), makeElement("p", "", "Start a chat to create one."));
+      container.append(card);
+    }
+    for (const conversation of conversations) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", conversation.title));
+      card.append(makeElement("p", "", new Date(conversation.updated_at).toLocaleString()));
+      const actions = makeElement("div", "card-actions");
+      const open = makeElement("button", "primary", "Open");
+      open.addEventListener("click", () => openConversation(conversation.id));
+      const remove = makeElement("button", "danger", "Delete");
+      remove.addEventListener("click", () => deleteConversation(conversation.id));
+      actions.append(open, remove);
+      card.append(actions);
+      container.append(card);
+    }
+    setStatus("history-status", `${conversations.length} conversation(s) saved locally.`);
+  } catch (error) {
+    setStatus("history-status", error.message, true);
+  }
+}
+
+async function openConversation(conversationId) {
+  try {
+    const response = await request(`/api/conversations/${conversationId}/messages`);
+    const messages = await response.json();
+    state.currentConversationId = conversationId;
+    state.messages = messages.map((message) => ({ role: message.role, content: message.content }));
+    renderMessages();
+    showView("chat");
+  } catch (error) {
+    setStatus("history-status", error.message, true);
+  }
+}
+
+async function deleteConversation(conversationId) {
+  if (!window.confirm("Delete this conversation and its messages?")) return;
+  try {
+    await request(`/api/conversations/${conversationId}`, { method: "DELETE" });
+    if (state.currentConversationId === conversationId) {
+      state.currentConversationId = null;
+      state.messages = [];
+      renderMessages();
+    }
+    await loadConversations();
+  } catch (error) {
+    setStatus("history-status", error.message, true);
+  }
+}
+
+async function ensureConversation(content) {
+  if (state.currentConversationId) return;
+  const response = await request("/api/conversations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: content.slice(0, 60) }),
+  });
+  const conversation = await response.json();
+  state.currentConversationId = conversation.id;
+  await loadConversations();
+}
+
+async function sendMessage() {
+  if (state.streaming) return;
+  const input = byId("message-input");
+  const content = input.value.trim();
+  if (!content) return;
+  const model = byId("model-select").value;
+  if (!model) {
+    setStatus("chat-status", "Install a model from the Models page first.", true);
+    return;
+  }
+  state.streaming = true;
+  byId("send-button").disabled = true;
+  byId("stop-button").hidden = false;
+  state.abortController = new AbortController();
+  let assistant = null;
+  let assistantView = null;
+  setStatus("chat-status", "Saving conversation...");
+  try {
+    await ensureConversation(content);
+    state.messages.push({ role: "user", content });
+    input.value = "";
+    appendMessage("user", content);
+    assistant = { role: "assistant", content: "" };
+    state.messages.push(assistant);
+    assistantView = appendMessage("assistant", "");
+    setStatus("chat-status", "Waiting for the local model...");
+    const response = await request("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        conversation_id: state.currentConversationId,
+        message: content,
+        use_rag: byId("use-rag").checked,
+        model,
+        mode: byId("mode-select").value,
+        context_length: Number(state.settings?.context_length || 2048),
+      }),
+      signal: state.abortController.signal,
+    });
+    await readNdjson(response, (item) => {
+      if (item.error) throw new Error(item.error);
+      const piece = item.message?.content || "";
+      if (piece) {
+        assistant.content += piece;
+        assistantView.text.textContent = assistant.content;
+        byId("messages").scrollTop = byId("messages").scrollHeight;
+      }
+    });
+    if (!assistant.content) {
+      state.messages = state.messages.filter((message) => message !== assistant);
+      assistantView.bubble.remove();
+      setStatus("chat-status", "The model returned an empty response.", true);
+    } else {
+      setStatus("chat-status", "Response complete and saved locally.");
+    }
+  } catch (error) {
+    if (assistant && !assistant.content) {
+      state.messages = state.messages.filter((message) => message !== assistant);
+      assistantView?.bubble.remove();
+    }
+    setStatus("chat-status", error.name === "AbortError" ? "Generation stopped." : error.message, error.name !== "AbortError");
+  } finally {
+    state.streaming = false;
+    state.abortController = null;
+    byId("send-button").disabled = false;
+    byId("stop-button").hidden = true;
+    input.focus();
+  }
+}
+
+async function renderMemories(items) {
+  const container = byId("memory-list");
+  container.replaceChildren();
+  if (!items.length) {
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", "No memories found"), makeElement("p", "", "Add a memory or change the search."));
+    container.append(card);
+    return;
+  }
+  for (const item of items) {
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", item.kind));
+    card.append(makeElement("p", "", item.content));
+    if (Object.keys(item.metadata || {}).length) card.append(makeElement("p", "", JSON.stringify(item.metadata)));
+    const actions = makeElement("div", "card-actions");
+    const edit = makeElement("button", "secondary", "Edit");
+    edit.addEventListener("click", async () => {
+      const content = window.prompt("Edit memory", item.content);
+      if (content === null || !content.trim()) return;
+      try {
+        await request(`/api/memories/${item.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: content.trim() }),
+        });
+        await loadMemories(byId("memory-search").value);
+      } catch (error) {
+        setStatus("memory-status", error.message, true);
+      }
+    });
+    const remove = makeElement("button", "danger", "Delete");
+    remove.addEventListener("click", async () => {
+      if (!window.confirm("Delete this memory?")) return;
+      try {
+        await request(`/api/memories/${item.id}`, { method: "DELETE" });
+        await loadMemories(byId("memory-search").value);
+      } catch (error) {
+        setStatus("memory-status", error.message, true);
+      }
+    });
+    actions.append(edit, remove);
+    card.append(actions);
+    container.append(card);
+  }
+}
+
+async function loadMemories(query = "") {
+  try {
+    const response = await request(`/api/memories?q=${encodeURIComponent(query)}`);
+    await renderMemories(await response.json());
+  } catch (error) {
+    setStatus("memory-status", error.message, true);
+  }
+}
+
+async function addMemory(event) {
+  event.preventDefault();
+  try {
+    await request("/api/memories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: byId("memory-kind").value,
+        content: byId("memory-content").value.trim(),
+        metadata: {},
+      }),
+    });
+    byId("memory-content").value = "";
+    setStatus("memory-status", "Memory saved locally.");
+    await loadMemories(byId("memory-search").value);
+  } catch (error) {
+    setStatus("memory-status", error.message, true);
+  }
+}
+
+async function exportMemories() {
+  try {
+    const response = await request("/api/memories/export");
+    const data = await response.json();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "memory-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    setStatus("memory-status", "Memory backup downloaded.");
+  } catch (error) {
+    setStatus("memory-status", error.message, true);
+  }
+}
+
+async function loadKnowledge(query = "") {
+  try {
+    const response = await request(`/api/knowledge?q=${encodeURIComponent(query)}`);
+    const items = await response.json();
+    const container = byId("knowledge-list");
+    container.replaceChildren();
+    if (!items.length) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", "No knowledge found"), makeElement("p", "", "Add knowledge or change the search."));
+      container.append(card);
+      return;
+    }
+    for (const item of items) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", item.title));
+      card.append(makeElement("p", "", item.content));
+      if (item.source) card.append(makeElement("p", "", `Source: ${item.source}`));
+      const actions = makeElement("div", "card-actions");
+      const edit = makeElement("button", "secondary", "Edit content");
+      edit.addEventListener("click", async () => {
+        const content = window.prompt("Edit knowledge content", item.content);
+        if (content === null || !content.trim()) return;
+        try {
+          await request(`/api/knowledge/${item.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: content.trim() }),
+          });
+          await loadKnowledge(byId("knowledge-search").value);
+        } catch (error) {
+          setStatus("knowledge-status", error.message, true);
+        }
+      });
+      const remove = makeElement("button", "danger", "Delete");
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Delete this knowledge item?")) return;
+        try {
+          await request(`/api/knowledge/${item.id}`, { method: "DELETE" });
+          await loadKnowledge(byId("knowledge-search").value);
+        } catch (error) {
+          setStatus("knowledge-status", error.message, true);
+        }
+      });
+      actions.append(edit, remove);
+      card.append(actions);
+      container.append(card);
+    }
+  } catch (error) {
+    setStatus("knowledge-status", error.message, true);
+  }
+}
+
+async function addKnowledge(event) {
+  event.preventDefault();
+  try {
+    await request("/api/knowledge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: byId("knowledge-title").value.trim(),
+        content: byId("knowledge-content").value.trim(),
+        source: byId("knowledge-source").value.trim(),
+      }),
+    });
+    byId("knowledge-form").reset();
+    setStatus("knowledge-status", "Knowledge saved locally.");
+    await loadKnowledge(byId("knowledge-search").value);
+  } catch (error) {
+    setStatus("knowledge-status", error.message, true);
+  }
+}
+
+function showDocumentResult(value) {
+  byId("document-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function processDocument(batch = false) {
+  const path = byId("document-path").value.trim() || ".";
+  const payload = batch
+    ? { directory: path, ocr: byId("document-ocr").checked }
+    : { path, ocr: byId("document-ocr").checked };
+  try {
+    const response = await request(batch ? "/api/documents/batch" : "/api/documents/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    showDocumentResult(data);
+    if (data.text) byId("document-text").value = data.text;
+    if (batch && data.files?.length) byId("document-text").value = data.files[0].text || "";
+    setStatus("document-status", batch ? `Processed ${data.count} file(s).` : "Document processed locally.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+async function searchDocuments() {
+  try {
+    const query = byId("document-search").value.trim();
+    const response = await request(`/api/documents/search?q=${encodeURIComponent(query)}`);
+    showDocumentResult(await response.json());
+    setStatus("document-status", "File search complete.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+async function summarizeDocument() {
+  try {
+    const response = await request("/api/documents/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: byId("document-text").value }),
+    });
+    const data = await response.json();
+    showDocumentResult(data.summary);
+    setStatus("document-status", "Summary generated deterministically.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+async function parseDocumentQuestions() {
+  try {
+    const response = await request("/api/documents/parse-questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: byId("document-text").value }),
+    });
+    showDocumentResult(await response.json());
+    setStatus("document-status", "Questions parsed. Answer values are 1, 2, 3, or 4.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+function showWorkspaceResult(value) {
+  byId("workspace-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function workspaceList() {
+  try {
+    showWorkspaceResult(await (await request("/api/workspace/files?directory=." )).json());
+    setStatus("workspace-status", "Workspace files listed.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceRead() {
+  try {
+    const response = await request("/api/workspace/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: byId("workspace-path").value.trim() }),
+    });
+    const data = await response.json();
+    byId("workspace-content").value = data.content;
+    showWorkspaceResult(data.path);
+    setStatus("workspace-status", "File loaded.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspacePreview() {
+  try {
+    const response = await request("/api/workspace/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: byId("workspace-path").value.trim(),
+        content: byId("workspace-content").value,
+      }),
+    });
+    const data = await response.json();
+    showWorkspaceResult(data.diff || "No differences.");
+    setStatus("workspace-status", "Diff preview ready.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceWrite() {
+  if (!window.confirm("Write this file? A backup will be created before overwriting.")) return;
+  try {
+    const response = await request("/api/workspace/write", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: byId("workspace-path").value.trim(),
+        content: byId("workspace-content").value,
+        confirm: true,
+        backup: true,
+      }),
+    });
+    showWorkspaceResult(await response.json());
+    setStatus("workspace-status", "File written with backup.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceDelete() {
+  if (!window.confirm("Delete this file? A backup will be created first.")) return;
+  try {
+    const response = await request("/api/workspace/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: byId("workspace-path").value.trim(),
+        confirm: true,
+        backup: true,
+      }),
+    });
+    showWorkspaceResult(await response.json());
+    setStatus("workspace-status", "File deleted with backup.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceCommand() {
+  if (!window.confirm("Run this approved command? Tests can execute project code.")) return;
+  try {
+    const response = await request("/api/workspace/command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        command: byId("workspace-command").value.trim(),
+        confirm: true,
+      }),
+    });
+    showWorkspaceResult(await response.json());
+    setStatus("workspace-status", "Command finished.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function loadTaskDashboard() {
+  try {
+    const [tasksResponse, schedulesResponse, logsResponse] = await Promise.all([
+      request("/api/tasks"),
+      request("/api/schedules"),
+      request("/api/task-logs"),
+    ]);
+    const tasks = await tasksResponse.json();
+    const schedules = await schedulesResponse.json();
+    const logs = await logsResponse.json();
+    const taskContainer = byId("task-list");
+    taskContainer.replaceChildren();
+    for (const task of tasks) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", task.title));
+      card.append(makeElement("p", "", `${task.status} · step ${task.current_step + 1}/${task.steps.length}`));
+      if (task.error) card.append(makeElement("p", "", task.error));
+      const actions = makeElement("div", "card-actions");
+      const run = makeElement("button", "primary", "Run next");
+      run.addEventListener("click", async () => {
+        if (!window.confirm("Approve the next task step?")) return;
+        try {
+          await request(`/api/tasks/${task.id}/run`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ confirm: true }),
+          });
+          await loadTaskDashboard();
+        } catch (error) {
+          setStatus("task-status", error.message, true);
+        }
+      });
+      actions.append(run);
+      for (const [action, label] of [["pause", "Pause"], ["resume", "Resume"], ["retry", "Retry"], ["cancel", "Cancel"]]) {
+        const button = makeElement("button", action === "cancel" ? "danger" : "secondary", label);
+        button.addEventListener("click", async () => {
+          try {
+            await request(`/api/tasks/${task.id}/${action}`, { method: "POST" });
+            await loadTaskDashboard();
+          } catch (error) {
+            setStatus("task-status", error.message, true);
+          }
+        });
+        actions.append(button);
+      }
+      card.append(actions);
+      taskContainer.append(card);
+    }
+    const scheduleContainer = byId("schedule-list");
+    scheduleContainer.replaceChildren();
+    for (const schedule of schedules) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", schedule.name));
+      card.append(makeElement("p", "", `${schedule.command} · every ${schedule.interval_seconds}s`));
+      const remove = makeElement("button", "danger", "Delete");
+      remove.addEventListener("click", async () => {
+        await request(`/api/schedules/${schedule.id}`, { method: "DELETE" });
+        await loadTaskDashboard();
+      });
+      card.append(remove);
+      scheduleContainer.append(card);
+    }
+    byId("task-logs").textContent = JSON.stringify(logs, null, 2);
+    setStatus("task-status", `${tasks.length} task(s), ${schedules.length} schedule(s).`);
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
+async function createTask(event) {
+  event.preventDefault();
+  try {
+    const steps = JSON.parse(byId("task-steps").value);
+    await request("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: byId("task-title").value.trim(), steps }),
+    });
+    byId("task-form").reset();
+    await loadTaskDashboard();
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
+async function createSchedule(event) {
+  event.preventDefault();
+  const autoApproved = byId("schedule-auto").checked;
+  if (autoApproved && !window.confirm("Allow this command to run automatically on a schedule?")) return;
+  try {
+    await request("/api/schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: byId("schedule-name").value.trim(),
+        command: byId("schedule-command").value.trim(),
+        interval_seconds: Number(byId("schedule-interval").value),
+        auto_approved: autoApproved,
+        confirm: autoApproved,
+      }),
+    });
+    byId("schedule-form").reset();
+    await loadTaskDashboard();
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
+async function automationAction(action) {
+  try {
+    if (action === "run-due") {
+      showWorkspaceResult(await (await request("/api/automation/run-due", { method: "POST" })).json());
+    } else {
+      await request(`/api/automation/${action}`, { method: "POST" });
+    }
+    await loadTaskDashboard();
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
+function showResearchResult(value) {
+  byId("research-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function runResearch(fetchOnly = false) {
+  const payload = fetchOnly
+    ? { url: byId("research-url").value.trim() }
+    : { query: byId("research-query").value.trim() };
+  try {
+    const response = await request(fetchOnly ? "/api/research/fetch" : "/api/research/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    showResearchResult(await response.json());
+    setStatus("research-status", fetchOnly ? "Public page fetched." : "Research completed with citations.");
+  } catch (error) {
+    setStatus("research-status", error.message, true);
+  }
+}
+
+async function pullModel(model) {
+  if (!window.confirm(`Download ${model}? This uses internet and disk space. Continue only if you approve.`)) return;
+  setStatus("model-status", `Downloading ${model}...`);
+  try {
+    const response = await request("/api/models/pull", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, confirm: true }),
+    });
+    await readNdjson(response, (item) => {
+      if (item.error) throw new Error(item.error);
+      if (item.status) setStatus("model-status", `${model}: ${item.status}`);
+    });
+    await loadModels();
+  } catch (error) {
+    setStatus("model-status", error.message, true);
+  }
+}
+
+async function deleteModel(model) {
+  if (!window.confirm(`Delete ${model} from this computer? This cannot be undone without downloading it again.`)) return;
+  try {
+    await request("/api/models/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, confirm: true }),
+    });
+    await loadModels();
+  } catch (error) {
+    setStatus("model-status", error.message, true);
+  }
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  const payload = {
+    ai_name: byId("settings-ai-name").value.trim(),
+    owner_name: byId("settings-owner-name").value.trim(),
+    language: byId("settings-language").value,
+    default_model: byId("settings-default-model").value,
+    context_length: Number(byId("settings-context-length").value),
+    mode: byId("settings-mode").value,
+    response_length: byId("settings-response-length").value,
+    personality: byId("settings-personality").value.trim(),
+    system_instructions: byId("settings-system-instructions").value.trim(),
+  };
+  try {
+    const response = await request("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.settings = await response.json();
+    byId("brand-name").textContent = state.settings.ai_name;
+    document.title = `${state.settings.ai_name} - Private local AI`;
+    setStatus("settings-status", "Settings saved locally.");
+  } catch (error) {
+    setStatus("settings-status", error.message, true);
+  }
+}
+
+function bindEvents() {
+  document.querySelectorAll(".main-nav button").forEach((button) => {
+    button.addEventListener("click", () => showView(button.dataset.view));
+  });
+  byId("new-chat").addEventListener("click", () => {
+    if (state.streaming) state.abortController?.abort();
+    state.currentConversationId = null;
+    state.messages = [];
+    renderMessages();
+    setStatus("chat-status", "New conversation started.");
+    byId("message-input").focus();
+  });
+  byId("send-button").addEventListener("click", sendMessage);
+  byId("stop-button").addEventListener("click", () => state.abortController?.abort());
+  byId("message-input").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+  byId("theme-toggle").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    localStorage.setItem("theme", next);
+  });
+  byId("sidebar-toggle").addEventListener("click", () => document.body.classList.add("sidebar-hidden"));
+  byId("menu-toggle").addEventListener("click", () => document.body.classList.toggle("sidebar-hidden"));
+  byId("settings-form").addEventListener("submit", saveSettings);
+  byId("refresh-models").addEventListener("click", loadModels);
+  byId("refresh-hardware").addEventListener("click", loadHardware);
+  byId("refresh-history").addEventListener("click", loadConversations);
+  byId("memory-form").addEventListener("submit", addMemory);
+  byId("memory-search-button").addEventListener("click", () => loadMemories(byId("memory-search").value));
+  byId("memory-export").addEventListener("click", exportMemories);
+  byId("knowledge-form").addEventListener("submit", addKnowledge);
+  byId("knowledge-search-button").addEventListener("click", () => loadKnowledge(byId("knowledge-search").value));
+  byId("document-process").addEventListener("click", () => processDocument(false));
+  byId("document-batch").addEventListener("click", () => processDocument(true));
+  byId("document-search-button").addEventListener("click", searchDocuments);
+  byId("document-summarize").addEventListener("click", summarizeDocument);
+  byId("document-parse").addEventListener("click", parseDocumentQuestions);
+  byId("workspace-list").addEventListener("click", workspaceList);
+  byId("workspace-load").addEventListener("click", workspaceRead);
+  byId("workspace-preview").addEventListener("click", workspacePreview);
+  byId("workspace-write").addEventListener("click", workspaceWrite);
+  byId("workspace-delete").addEventListener("click", workspaceDelete);
+  byId("workspace-run").addEventListener("click", workspaceCommand);
+  byId("task-refresh").addEventListener("click", loadTaskDashboard);
+  byId("task-form").addEventListener("submit", createTask);
+  byId("schedule-form").addEventListener("submit", createSchedule);
+  byId("automation-due").addEventListener("click", () => automationAction("run-due"));
+  byId("automation-start").addEventListener("click", () => automationAction("start"));
+  byId("automation-stop").addEventListener("click", () => automationAction("stop"));
+  byId("research-run").addEventListener("click", () => runResearch(false));
+  byId("research-fetch").addEventListener("click", () => runResearch(true));
+}
+
+async function init() {
+  initTheme();
+  bindEvents();
+  try {
+    await loadSettings();
+  } catch (error) {
+    setStatus("settings-status", error.message, true);
+  }
+  await Promise.all([
+    loadHealth(),
+    loadHardware(),
+    loadModels(),
+    loadConversations(),
+    loadMemories(),
+    loadKnowledge(),
+    loadTaskDashboard(),
+  ]);
+}
+
+init();

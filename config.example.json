@@ -1,0 +1,11 @@
+{
+  "ai_name": "Sathish AI",
+  "owner_name": "Sathish Kannan",
+  "language": "auto",
+  "default_model": "qwen2.5:0.5b",
+  "context_length": 2048,
+  "mode": "balanced",
+  "response_length": "medium",
+  "personality": "helpful, honest, and concise",
+  "system_instructions": ""
+}
