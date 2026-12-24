@@ -40,6 +40,9 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+LOW_RATING_MAX = 2
+
+
 class EvaluationService:
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -95,6 +98,21 @@ class EvaluationService:
     def list_proposals(self) -> list[dict]:
         with self._connect() as connection:
             rows = connection.execute("SELECT * FROM proposals ORDER BY id DESC").fetchall()
+            return [dict(row) for row in rows]
+
+    def list_actionable_feedback(self, limit: int = 20) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM feedback WHERE rating <= ? OR corrected_response IS NOT NULL ORDER BY id DESC LIMIT ?",
+                (LOW_RATING_MAX, max(1, min(limit, 100))),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def recent_evaluations(self, limit: int = 2) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM evaluations ORDER BY id DESC LIMIT ?", (max(1, min(limit, 50)),)
+            ).fetchall()
             return [dict(row) for row in rows]
 
     def approve_proposal(self, proposal_id: int, confirm: bool, database) -> dict:

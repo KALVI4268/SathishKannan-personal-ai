@@ -1242,6 +1242,44 @@ async function checkEvaluationResources() {
   }
 }
 
+async function loadImprovementStatus() {
+  try {
+    const response = await request("/api/evaluation/improvement-loop/status");
+    byId("improvement-status").textContent = JSON.stringify(await response.json(), null, 2);
+  } catch (error) {
+    byId("improvement-status").textContent = error.message;
+  }
+}
+
+async function runImprovementLoop() {
+  try {
+    const response = await request("/api/evaluation/improvement-loop/run", { method: "POST" });
+    const result = await response.json();
+    showEvaluationResult(result);
+    setStatus("evaluation-status", `Improvement loop: ${result.proposals_created} proposal draft(s), ${result.insights_logged} insight(s). Nothing applied without approval.`);
+    await Promise.all([loadProposals(), loadImprovementStatus()]);
+  } catch (error) {
+    setStatus("evaluation-status", error.message, true);
+  }
+}
+
+async function improvementLoopAction(action) {
+  try {
+    if (action === "start") {
+      if (!window.confirm("Start the automatic improvement loop? It only drafts proposals and insights; it never applies changes without your approval.")) return;
+    }
+    const response = await request(`/api/evaluation/improvement-loop/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: action === "start" }),
+    });
+    setStatus("evaluation-status", `Automatic improvement loop status: ${(await response.json()).status}`);
+    await loadImprovementStatus();
+  } catch (error) {
+    setStatus("evaluation-status", error.message, true);
+  }
+}
+
 async function loadBackups() {
   try {
     const [backupsResponse, activityResponse] = await Promise.all([
@@ -1427,6 +1465,10 @@ function bindEvents() {
   byId("evaluation-run").addEventListener("click", runEvaluation);
   byId("proposal-create").addEventListener("click", createProposal);
   byId("evaluation-resources").addEventListener("click", checkEvaluationResources);
+  byId("improvement-run").addEventListener("click", runImprovementLoop);
+  byId("improvement-start").addEventListener("click", () => improvementLoopAction("start"));
+  byId("improvement-stop").addEventListener("click", () => improvementLoopAction("stop"));
+  byId("improvement-refresh").addEventListener("click", loadImprovementStatus);
 }
 
 async function init() {
@@ -1448,6 +1490,7 @@ async function init() {
     loadResearchDashboard(),
     loadMediaStatus(),
     loadProposals(),
+    loadImprovementStatus(),
     loadBackups(),
   ]);
 }

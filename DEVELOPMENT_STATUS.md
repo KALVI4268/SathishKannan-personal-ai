@@ -95,6 +95,13 @@
 - Research schedules, run-now, delete, and saved-report viewing in the Research interface panel.
 - Report files use validated names; path traversal is blocked. Reports stay on the local machine.
 
+### Autonomy batch 4
+
+- Self-improvement loop analyzes low-rated or corrected feedback and drafts knowledge proposals or research insights.
+- Drafts are deduplicated per feedback item; proposals remain pending until owner approval.
+- Manual run, owner-confirmed automatic start/stop, and loop status in the Evaluation interface panel.
+- The loop never applies code or model changes; those always require manual review.
+
 ## Remaining work
 
 - Phase 7 remains excluded by owner.
@@ -113,7 +120,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **64 passed, 1 warning in 2.59s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **70 passed, 1 warning in 2.68s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
