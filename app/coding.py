@@ -50,7 +50,7 @@ class CodingService:
             relative = path.relative_to(self.root)
             if any(part in FORBIDDEN_PARTS for part in relative.parts):
                 continue
-            results.append(str(relative))
+            results.append(relative.as_posix())
             if len(results) >= 200:
                 break
         return results
@@ -60,7 +60,7 @@ class CodingService:
         if file_path.stat().st_size > MAX_FILE_BYTES:
             raise ValueError("File exceeds the 1 MB workspace read limit.")
         return {
-            "path": str(file_path.relative_to(self.root)),
+            "path": file_path.relative_to(self.root).as_posix(),
             "content": file_path.read_text(encoding="utf-8", errors="replace"),
         }
 
@@ -68,7 +68,7 @@ class CodingService:
         file_path = self._resolve(path, must_be_file=False)
         if file_path.exists() and file_path.is_dir():
             raise ValueError("Path is a directory.")
-        relative = str(file_path.relative_to(self.root))
+        relative = file_path.relative_to(self.root).as_posix()
         old_content = file_path.read_text(encoding="utf-8", errors="replace") if file_path.exists() else ""
         diff = "\n".join(
             difflib.unified_diff(
@@ -99,8 +99,8 @@ class CodingService:
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text(content, encoding="utf-8")
         return {
-            "path": str(relative),
-            "backup": str(backup_path.relative_to(self.backup_root)) if backup_path else None,
+            "path": relative.as_posix(),
+            "backup": backup_path.relative_to(self.backup_root).as_posix() if backup_path else None,
         }
 
     def delete_file(self, path: str, confirm: bool, backup: bool = True) -> dict:
@@ -118,8 +118,8 @@ class CodingService:
             raise ValueError("A backup is required before deleting a file.")
         file_path.unlink()
         return {
-            "path": str(relative),
-            "backup": str(backup_path.relative_to(self.backup_root)) if backup_path else None,
+            "path": relative.as_posix(),
+            "backup": backup_path.relative_to(self.backup_root).as_posix() if backup_path else None,
         }
 
     def run_command(self, command: str, confirm: bool) -> dict:

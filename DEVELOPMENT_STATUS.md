@@ -126,6 +126,8 @@
 
 ## Remaining work
 
+- Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
+
 - Phase 7 remains excluded by owner.
 - Real voice/vision hardware verification and actual LoRA training require the owner's approved environment.
 
