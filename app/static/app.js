@@ -619,6 +619,32 @@ function showDocumentResult(value) {
   byId("document-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 
+async function uploadDocument() {
+  const file = byId("document-upload").files[0];
+  if (!file) {
+    setStatus("document-status", "Choose a PDF or image first.", true);
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    setStatus("document-status", "File exceeds the 10 MB upload limit.", true);
+    return;
+  }
+  const form = new FormData();
+  form.append("file", file);
+  form.append("ocr", byId("document-ocr").checked);
+  setStatus("document-status", "Uploading and processing...");
+  try {
+    const response = await request("/api/documents/upload", { method: "POST", body: form });
+    const data = await response.json();
+    showDocumentResult(data);
+    if (data.text) byId("document-text").value = data.text;
+    setStatus("document-status", "File uploaded and processed locally.");
+    byId("document-upload").value = "";
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
 async function processDocument(batch = false) {
   const path = byId("document-path").value.trim() || ".";
   const payload = batch
@@ -1151,6 +1177,7 @@ function bindEvents() {
   byId("memory-export").addEventListener("click", exportMemories);
   byId("knowledge-form").addEventListener("submit", addKnowledge);
   byId("knowledge-search-button").addEventListener("click", () => loadKnowledge(byId("knowledge-search").value));
+  byId("document-upload-button").addEventListener("click", uploadDocument);
   byId("document-process").addEventListener("click", () => processDocument(false));
   byId("document-batch").addEventListener("click", () => processDocument(true));
   byId("document-search-button").addEventListener("click", searchDocuments);

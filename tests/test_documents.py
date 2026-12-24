@@ -64,3 +64,15 @@ def test_summary_questions_and_excel_validation(tmp_path):
     assert workbook.active["F2"].value == "1"
     with pytest.raises(ValueError):
         service.write_excel([["Q", "A", "B", "C", "D", "5"]], "bad.xlsx", True)
+
+
+def test_save_upload_validates_and_sanitizes(tmp_path):
+    service = DocumentService(tmp_path)
+    result = service.save_upload("../photo.png", b"fake-image")
+    assert result["name"] == "photo.png"
+    assert result["extension"] == ".png"
+    assert (tmp_path / result["path"]).exists()
+    with pytest.raises(ValueError):
+        service.save_upload("bad.exe", b"bad")
+    with pytest.raises(ValueError):
+        service.save_upload("empty.pdf", b"")

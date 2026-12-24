@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import re
+import uuid
 import zipfile
 from collections import Counter
 from pathlib import Path
@@ -27,6 +28,7 @@ TEXT_EXTENSIONS = {
     ".yml",
 }
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
+UPLOAD_EXTENSIONS = {".pdf", *IMAGE_EXTENSIONS}
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_TEXT_CHARS = 50000
 MAX_BATCH_FILES = 20
@@ -54,6 +56,31 @@ class DocumentService:
     def _check_size(self, path: Path) -> None:
         if path.stat().st_size > MAX_FILE_BYTES:
             raise ValueError("File exceeds the 10 MB Phase 3 limit.")
+
+    def save_upload(self, filename: str, content: bytes, allowed_extensions: set[str] | None = None) -> dict:
+        if not content:
+            raise ValueError("Empty file.")
+        if len(content) > MAX_FILE_BYTES:
+            raise ValueError("File exceeds the 10 MB upload limit.")
+        allowed = {extension.lower() for extension in (allowed_extensions or UPLOAD_EXTENSIONS)}
+        safe_name = filename.replace("\\", "/").split("/")[-1]
+        safe_name = re.sub(r"[\x00-\x1f]", "", safe_name).strip()
+        if not safe_name:
+            raise ValueError("Filename is required.")
+        extension = Path(safe_name).suffix.lower()
+        if extension not in allowed:
+            raise ValueError("Only PDF and image files are allowed for upload.")
+        upload_dir = self.root / "uploads"
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        output_path = upload_dir / f"{uuid.uuid4().hex}_{safe_name}"
+        output_path.write_bytes(content)
+        return {
+            "path": str(output_path.relative_to(self.root)),
+            "name": safe_name,
+            "extension": extension,
+            "size": len(content),
+            "sha256": hashlib.sha256(content).hexdigest(),
+        }
 
     def _read_pdf(self, path: Path, ocr: bool) -> str:
         reader = PdfReader(str(path))

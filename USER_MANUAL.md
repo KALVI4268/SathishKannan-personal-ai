@@ -41,7 +41,7 @@ Do not download large models on an 8 GB computer. If responses become slow or th
 
 ## Documents
 
-Place files in `data/documents` and open **Files**. Use a relative path such as `note.pdf` or `.` for a batch folder. OCR is optional and requires the separate OCR dependencies and Tesseract. Summaries and question parsing run locally. Question answers must be 1, 2, 3, or 4.
+Open **Files** and choose **Upload PDF or image from your computer** to select a local file directly. Uploads are limited to PDF and image types up to 10 MB and are stored under `data/documents/uploads`. You can also place files in `data/documents` and use a relative path such as `note.pdf` or `.` for a batch folder. OCR is optional and requires the separate OCR dependencies and Tesseract. Summaries and question parsing run locally. Question answers must be 1, 2, 3, or 4.
 
 ## Coding workspace
 
