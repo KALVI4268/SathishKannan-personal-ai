@@ -202,3 +202,8 @@ class ProposalApproveRequest(BaseModel):
 class ResearchLogRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=200)
     findings: str = Field(min_length=1, max_length=20000)
+
+
+class BackupRestoreRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=200)
+    confirm: bool = False

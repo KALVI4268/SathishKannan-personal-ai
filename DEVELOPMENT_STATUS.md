@@ -75,6 +75,14 @@
 - Research + owner-approval self-improvement proposals; code/model changes require manual review.
 - Evaluation interface panel.
 
+### Autonomy batch 1
+
+- GitHub Actions CI workflow for tests on pushes and pull requests.
+- Automated daily backups with confirmed restore and safe path validation.
+- Security headers and local API activity logging.
+- BM25-based lightweight retrieval improvement.
+- Backups and activity interface panel.
+
 ## Remaining work
 
 - Phase 7 remains excluded by owner.
@@ -89,10 +97,11 @@
 - Real Ollama inference and model downloads have not been run in the development sandbox.
 - GPU detection currently supports Windows through PowerShell CIM.
 - Self-improvement will propose research/feedback changes but will not apply code or model changes without owner approval.
+- Full unrestricted autonomy is not implemented; sensitive actions require owner approval.
 
 ## Test results
 
-- `python -m pytest -q`: **51 passed, 1 warning in 2.54s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **55 passed, 1 warning in 2.37s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.

@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.search import rank_documents
+from app.search import rank_documents_bm25
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS conversations (
@@ -143,7 +143,7 @@ class Database:
         items = [self._memory_from_row(row) for row in rows]
         if not query.strip():
             return items
-        ranked = rank_documents(
+        ranked = rank_documents_bm25(
             query, [{"id": item["id"], "text": item["content"]} for item in items]
         )
         scores = {item["id"]: item["score"] for item in ranked}
@@ -201,7 +201,7 @@ class Database:
         items = [dict(row) for row in rows]
         if not query.strip():
             return items
-        ranked = rank_documents(
+        ranked = rank_documents_bm25(
             query,
             [{"id": item["id"], "text": f"{item['title']} {item['content']}"} for item in items],
         )

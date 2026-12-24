@@ -59,6 +59,10 @@ Open **Research** and enter a query or public URL. The module blocks private and
 
 Open **Media** for optional TTS, STT, OCR, and approved local vision analysis. Install `requirements-media.txt` and the required engines/models first. Open **Evaluation** to run metrics, check resources, and review improvement proposals. Memory/knowledge proposals apply only after your approval; code/model proposals require manual review. Actual LoRA training uses `scripts/finetune_lora.py` with `--confirm` and suitable resources.
 
+## Backups and activity
+
+Open **Backups** to create a backup manually, restore a backup with confirmation, or view local API activity logs. Daily automated backups run while the application is running. Restore operations overwrite current data and always require your confirmation.
+
 ## Settings
 
 Settings are saved in `data/settings.json`.
