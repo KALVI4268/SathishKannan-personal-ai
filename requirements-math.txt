@@ -1,0 +1,4 @@
+-r requirements.txt
+# Optional math OCR (photo to LaTeX). Heavy: installs PyTorch and model weights.
+# Recommended only on computers with at least 16 GB RAM and 20 GB free disk.
+pix2tex>=2.0

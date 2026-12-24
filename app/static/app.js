@@ -26,6 +26,7 @@ const viewDetails = {
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
   dashboard: ["Dashboard", "Live local status and automatic snapshots"],
+  math: ["Math", "LaTeX typing, rendering, and photo extraction"],
 };
 
 function makeElement(tag, className, text) {
@@ -94,6 +95,7 @@ function showView(name) {
   });
   byId("view-title").textContent = viewDetails[name][0];
   byId("view-subtitle").textContent = viewDetails[name][1];
+  if (name === "math") renderMathPreview();
 }
 
 function showWelcome() {
@@ -117,18 +119,44 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function renderMath(tex, displayMode) {
+  if (!window.katex) return null;
+  return katex.renderToString(tex, { throwOnError: false, displayMode });
+}
+
 function renderMarkdown(value) {
   const codeBlocks = [];
-  const source = value.replace(/```([^\n`]*)\n?([\s\S]*?)```/g, (match, language, code) => {
-    const index = codeBlocks.push(`<pre><code>${escapeHtml(code)}</code></pre>`) - 1;
-    return `\n@@CODEBLOCK${index}@@\n`;
-  });
+  const inlineCodes = [];
+  const mathBlocks = [];
+  const source = value
+    .replace(/```([^\n`]*)\n?([\s\S]*?)```/g, (match, language, code) => {
+      const index = codeBlocks.push(`<pre><code>${escapeHtml(code)}</code></pre>`) - 1;
+      return `\n@@CODEBLOCK${index}@@\n`;
+    })
+    .replace(/`([^`\n]+)`/g, (match, code) => {
+      const index = inlineCodes.push(`<code>${escapeHtml(code)}</code>`) - 1;
+      return `@@INLINECODE${index}@@`;
+    })
+    .replace(/\$\$([\s\S]+?)\$\$/g, (match, tex) => {
+      const rendered = renderMath(tex, true);
+      const index = mathBlocks.push(rendered ? { html: rendered } : { raw: match }) - 1;
+      return `@@MATH${index}@@`;
+    })
+    .replace(/\$([^$\n]+?)\$/g, (match, tex) => {
+      const rendered = renderMath(tex, false);
+      const index = mathBlocks.push(rendered ? { html: rendered } : { raw: match }) - 1;
+      return `@@MATH${index}@@`;
+    });
   let html = escapeHtml(source);
-  html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
   html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   html = html.replace(/\*([^*]+)\*/g, "<em>$1</em>");
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   html = html.replace(/\n/g, "<br>");
+  html = html.replace(/@@MATH(\d+)@@/g, (match, index) => {
+    const item = mathBlocks[Number(index)];
+    return item ? item.html || escapeHtml(item.raw) : match;
+  });
+  html = html.replace(/@@INLINECODE(\d+)@@/g, (match, index) => inlineCodes[Number(index)] || match);
   html = html.replace(/@@CODEBLOCK(\d+)@@/g, (match, index) => codeBlocks[Number(index)] || match);
   return html;
 }
@@ -361,6 +389,7 @@ async function loadSettings() {
   byId("settings-response-length").value = state.settings.response_length;
   byId("settings-personality").value = state.settings.personality;
   byId("settings-system-instructions").value = state.settings.system_instructions;
+  byId("settings-image-external").checked = Boolean(state.settings.image_external_enabled);
   byId("mode-select").value = state.settings.mode;
   byId("brand-name").textContent = state.settings.ai_name;
   document.title = `${state.settings.ai_name} - Private local AI`;
@@ -1501,6 +1530,60 @@ async function improvementLoopAction(action) {
   }
 }
 
+function renderMathPreview() {
+  const preview = byId("math-preview");
+  if (!window.katex) {
+    preview.textContent = "KaTeX failed to load.";
+    return;
+  }
+  try {
+    preview.innerHTML = katex.renderToString(byId("math-tex").value, {
+      throwOnError: false,
+      displayMode: byId("math-display").checked,
+    });
+  } catch (error) {
+    preview.textContent = error.message;
+  }
+}
+
+async function copyLatex() {
+  try {
+    await navigator.clipboard.writeText(byId("math-tex").value);
+    setStatus("math-status-line", "LaTeX copied to clipboard.");
+  } catch (error) {
+    setStatus("math-status-line", error.message, true);
+  }
+}
+
+async function extractMathFromPhoto() {
+  const input = byId("math-image");
+  if (!input.files.length) {
+    setStatus("math-status-line", "Choose a formula photo first.", true);
+    return;
+  }
+  const form = new FormData();
+  form.append("file", input.files[0]);
+  try {
+    setStatus("math-status-line", "Extracting formula... this can take a while on CPU.");
+    const response = await request("/api/math/from-image", { method: "POST", body: form });
+    const result = await response.json();
+    byId("math-tex").value = result.latex;
+    renderMathPreview();
+    setStatus("math-status-line", "Formula extracted. Review the LaTeX above.");
+  } catch (error) {
+    setStatus("math-status-line", error.message, true);
+  }
+}
+
+async function mathOcrStatus() {
+  try {
+    const response = await request("/api/math/status");
+    setStatus("math-status-line", JSON.stringify(await response.json()));
+  } catch (error) {
+    setStatus("math-status-line", error.message, true);
+  }
+}
+
 function dashboardCard(title, lines) {
   const card = makeElement("div", "card");
   card.append(makeElement("h4", "", title));
@@ -1678,6 +1761,7 @@ async function saveSettings(event) {
     response_length: byId("settings-response-length").value,
     personality: byId("settings-personality").value.trim(),
     system_instructions: byId("settings-system-instructions").value.trim(),
+    image_external_enabled: byId("settings-image-external").checked,
   };
   try {
     const response = await request("/api/settings", {
@@ -1770,6 +1854,12 @@ function bindEvents() {
   byId("images-refresh").addEventListener("click", loadImages);
   byId("dashboard-snapshot").addEventListener("click", saveDashboardSnapshot);
   byId("dashboard-refresh").addEventListener("click", loadDashboard);
+  byId("math-render").addEventListener("click", renderMathPreview);
+  byId("math-copy").addEventListener("click", copyLatex);
+  byId("math-extract").addEventListener("click", extractMathFromPhoto);
+  byId("math-status").addEventListener("click", mathOcrStatus);
+  byId("math-tex").addEventListener("input", renderMathPreview);
+  byId("math-display").addEventListener("change", renderMathPreview);
   byId("evaluation-run").addEventListener("click", runEvaluation);
   byId("proposal-create").addEventListener("click", createProposal);
   byId("evaluation-resources").addEventListener("click", checkEvaluationResources);

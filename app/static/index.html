@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sathish AI</title>
   <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <script src="/static/vendor/katex/katex.min.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -33,6 +35,7 @@
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
         <button data-view="dashboard">Dashboard</button>
+        <button data-view="math">Math</button>
       </nav>
       <div class="sidebar-footer">
         <span id="ollama-status" class="status-dot">Checking Ollama...</span>
@@ -79,7 +82,7 @@
               <button id="stop-button" class="danger" hidden>Stop</button>
             </div>
           </div>
-          <div id="chat-status" class="status-line">Enter to send. Shift+Enter for a new line.</div>
+          <div id="chat-status" class="status-line">Enter to send. Shift+Enter for a new line. Math: $...$ inline or $$...$$ block.</div>
         </div>
       </section>
       <section id="view-models" class="view">
@@ -431,6 +434,7 @@
           </label>
           <label class="full-field">Personality <input id="settings-personality" maxlength="500"></label>
           <label class="full-field">Additional system instructions <textarea id="settings-system-instructions" rows="4" maxlength="2000"></textarea></label>
+          <label class="checkbox-label full-field"><input type="checkbox" id="settings-image-external"> Enable external AI image generation (prompts leave this computer; each image needs your confirmation)</label>
           <div class="form-actions full-field">
             <button type="submit" class="primary">Save settings</button>
             <span id="settings-status" class="status-line"></span>
@@ -463,6 +467,31 @@
         <h3>Snapshots</h3>
         <div id="dashboard-snapshot-list" class="card-list"></div>
         <pre id="dashboard-result" class="document-result"></pre>
+      </section>
+      <section id="view-math" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>LaTeX math workspace</h2>
+            <p>Type LaTeX and see it rendered instantly, offline. In chat, use $...$ inline or $$...$$ block. Photo to LaTeX needs the optional pix2tex package.</p>
+          </div>
+          <button id="math-status" class="secondary">OCR status</button>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">LaTeX <textarea id="math-tex" rows="4">\frac{-b \pm \sqrt{b^2-4ac}}{2a}</textarea></label>
+          <label class="checkbox-label"><input type="checkbox" id="math-display" checked> Display mode (block formula)</label>
+          <div class="form-actions full-field">
+            <button id="math-render" class="primary" type="button">Render</button>
+            <button id="math-copy" class="secondary" type="button">Copy LaTeX</button>
+          </div>
+        </div>
+        <div id="math-preview" class="document-result"></div>
+        <h3>Photo to LaTeX</h3>
+        <p>Upload a photo of a book page with a formula. Requires pix2tex (requirements-math.txt) and at least 16 GB RAM; otherwise type the LaTeX above.</p>
+        <div class="settings-form">
+          <label class="full-field">Formula photo <input id="math-image" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp"></label>
+          <div class="form-actions full-field"><button id="math-extract" class="secondary" type="button">Extract LaTeX from photo</button></div>
+        </div>
+        <div id="math-status-line" class="status-line"></div>
       </section>
     </main>
   </div>
