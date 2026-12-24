@@ -294,6 +294,14 @@
         </div>
         <div id="media-status" class="status-line"></div>
         <pre id="media-result" class="document-result"></pre>
+        <h3>Safe voice commands</h3>
+        <p>Speak or type a command. Only allowlisted local actions run: navigate pages, switch theme, new chat, summary, backup, and tests. Backup and tests always ask for your confirmation.</p>
+        <label class="full-field">Voice command <input id="voice-command-text" placeholder="open chat, show tasks, dark mode, create backup, run tests, summary"></label>
+        <div class="form-actions full-field">
+          <button id="voice-command-run" class="primary" type="button">Run voice command</button>
+          <button id="voice-command-record" class="secondary" type="button">Record and transcribe</button>
+        </div>
+        <pre id="voice-command-result" class="document-result"></pre>
       </section>
       <section id="view-evaluation" class="view">
         <div class="panel-header">

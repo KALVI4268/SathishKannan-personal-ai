@@ -1127,6 +1127,127 @@ async function loadMediaStatus() {
   }
 }
 
+function encodeWav(chunks, sampleRate) {
+  const length = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  const buffer = new ArrayBuffer(44 + length * 2);
+  const view = new DataView(buffer);
+  const writeString = (offset, value) => {
+    for (let index = 0; index < value.length; index += 1) view.setUint8(offset + index, value.charCodeAt(index));
+  };
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + length * 2, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, length * 2, true);
+  let offset = 44;
+  for (const chunk of chunks) {
+    for (const sample of chunk) {
+      const clamped = Math.max(-1, Math.min(1, sample));
+      view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+      offset += 2;
+    }
+  }
+  return new Blob([view], { type: "audio/wav" });
+}
+
+async function runVoiceCommand() {
+  const text = byId("voice-command-text").value.trim();
+  if (!text) {
+    setStatus("media-status", "Enter or transcribe a voice command first.", true);
+    return;
+  }
+  const send = (confirm) => request("/api/voice/command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, confirm }),
+  });
+  try {
+    let response;
+    try {
+      response = await send(false);
+    } catch (error) {
+      if (!error.message.toLowerCase().includes("confirmation")) throw error;
+      if (!window.confirm(`${text}\n\nAllow this action?`)) return;
+      response = await send(true);
+    }
+    const result = await response.json();
+    byId("voice-command-result").textContent = JSON.stringify(result, null, 2);
+    if (result.status === "ui" && result.ui) {
+      if (result.ui.type === "navigate") showView(result.ui.view);
+      if (result.ui.type === "theme") {
+        applyTheme(result.ui.theme);
+        localStorage.setItem("theme", result.ui.theme);
+      }
+      if (result.ui.type === "new_chat") byId("new-chat").click();
+    }
+    setStatus("media-status", result.message || "Voice command finished.");
+  } catch (error) {
+    setStatus("media-status", error.message, true);
+  }
+}
+
+async function recordVoiceCommand() {
+  const modelPath = byId("media-model-path").value.trim();
+  if (!modelPath) {
+    setStatus("media-status", "Vosk model path is required for transcription.", true);
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === "undefined") {
+    setStatus("media-status", "This browser does not support microphone recording.", true);
+    return;
+  }
+  if (recordVoiceCommand.recording) {
+    recordVoiceCommand.recording.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const audioContext = new AudioContext();
+    const sampleRate = audioContext.sampleRate;
+    const source = audioContext.createMediaStreamSource(stream);
+    const processor = audioContext.createScriptProcessor(4096, 1, 1);
+    const chunks = [];
+    processor.onaudioprocess = (event) => chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+    source.connect(processor);
+    processor.connect(audioContext.destination);
+    const timer = setTimeout(() => recordVoiceCommand.recording?.stop(), 30000);
+    recordVoiceCommand.recording = {
+      stop: () => {
+        clearTimeout(timer);
+        processor.onaudioprocess = null;
+        stream.getTracks().forEach((track) => track.stop());
+        audioContext.close();
+        recordVoiceCommand.recording = null;
+        void (async () => {
+          try {
+            setStatus("media-status", "Transcribing audio locally...");
+            const form = new FormData();
+            form.append("file", encodeWav(chunks, sampleRate), "voice.wav");
+            form.append("model_path", modelPath);
+            const response = await request("/api/media/stt-upload", { method: "POST", body: form });
+            const result = await response.json();
+            byId("voice-command-text").value = result.text;
+            setStatus("media-status", "Transcription complete. Review the command, then run it.");
+          } catch (error) {
+            setStatus("media-status", error.message, true);
+          }
+        })();
+      },
+    };
+    setStatus("media-status", "Recording... press Record and transcribe again to stop (30 second limit).");
+  } catch (error) {
+    setStatus("media-status", error.message, true);
+  }
+}
+
 async function mediaAction(action) {
   if (["tts", "analyze"].includes(action) && !window.confirm("Approve this media action?")) return;
   const path = byId("media-path").value.trim();
@@ -1462,6 +1583,8 @@ function bindEvents() {
   byId("media-stt").addEventListener("click", () => mediaAction("stt"));
   byId("media-ocr").addEventListener("click", () => mediaAction("ocr"));
   byId("media-analyze").addEventListener("click", () => mediaAction("analyze"));
+  byId("voice-command-run").addEventListener("click", runVoiceCommand);
+  byId("voice-command-record").addEventListener("click", recordVoiceCommand);
   byId("evaluation-run").addEventListener("click", runEvaluation);
   byId("proposal-create").addEventListener("click", createProposal);
   byId("evaluation-resources").addEventListener("click", checkEvaluationResources);

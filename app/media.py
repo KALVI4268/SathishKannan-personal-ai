@@ -1,6 +1,7 @@
 import base64
 import importlib.util
 import wave
+from datetime import datetime, timezone
 from pathlib import Path
 
 from app import ollama
@@ -30,6 +31,20 @@ class MediaService:
             "ocr_available": importlib.util.find_spec("PIL") is not None and importlib.util.find_spec("pytesseract") is not None,
             "vision_note": "Vision analysis requires an installed local vision model and owner approval.",
         }
+
+    def save_voice_upload(self, content: bytes) -> str:
+        self.root.mkdir(parents=True, exist_ok=True)
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
+        path = self.root / f"voice_{timestamp}.wav"
+        path.write_bytes(content)
+        return path.name
+
+    def delete_voice_upload(self, name: str) -> None:
+        if Path(name).name != name or not name.startswith("voice_"):
+            raise ValueError("Invalid voice upload name.")
+        path = self.root / name
+        if path.is_file():
+            path.unlink()
 
     def speak(self, text: str, confirm: bool) -> dict:
         if not confirm:
