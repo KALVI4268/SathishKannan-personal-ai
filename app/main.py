@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -12,7 +12,7 @@ from app.catalog import MODEL_CATALOG, MODEL_IDS
 from app.config import BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, MEDIA_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
 from app.coding import CodingService
 from app.database import Database
-from app.documents import DocumentService
+from app.documents import MAX_FILE_BYTES, DocumentService
 from app.evaluation import EvaluationService
 from app.hardware import detect_hardware
 from app.media import MediaService
@@ -260,6 +260,18 @@ def retrieve(q: str, limit: int = 3) -> list[dict]:
 def document_error(error: Exception) -> HTTPException:
     status_code = 404 if isinstance(error, FileNotFoundError) else 400
     return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.post("/api/documents/upload")
+async def upload_document(file: UploadFile = File(...), ocr: bool = Form(False)) -> dict:
+    try:
+        content = await file.read(MAX_FILE_BYTES + 1)
+        saved = document_service.save_upload(file.filename or "upload", content)
+        result = document_service.process(saved["path"], ocr)
+        result["upload"] = saved
+        return result
+    except Exception as error:
+        raise document_error(error)
 
 
 @app.post("/api/documents/process")

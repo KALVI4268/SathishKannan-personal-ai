@@ -257,3 +257,20 @@ def test_media_and_evaluation_api(client):
     approved = client.post(f"/api/evaluation/proposals/{proposal.json()['id']}/approve", json={"confirm": True})
     assert approved.status_code == 200
     assert client.get("/api/evaluation/resources").status_code == 200
+
+
+def test_document_upload_api(client):
+    response = client.post(
+        "/api/documents/upload",
+        files={"file": ("photo.png", b"fake-image", "image/png")},
+        data={"ocr": "false"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["upload"]["extension"] == ".png"
+    assert (main.document_service.root / data["path"]).exists()
+    invalid = client.post(
+        "/api/documents/upload",
+        files={"file": ("bad.exe", b"bad", "application/octet-stream")},
+    )
+    assert invalid.status_code == 400

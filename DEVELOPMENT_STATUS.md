@@ -34,6 +34,7 @@
 - Question parsing with answer validation as 1, 2, 3, or 4.
 - Excel generation and PDF image extraction.
 - Files interface panel.
+- Direct PDF/image upload with local file picker, safe filenames, type checks, and 10 MB limit.
 
 ### Phase 4: coding workspace
 
@@ -89,7 +90,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **49 passed, 1 warning in 1.80s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **51 passed, 1 warning in 1.83s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall` and JavaScript `node --check`: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
