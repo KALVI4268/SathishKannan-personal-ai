@@ -1,0 +1,5 @@
+-r requirements.txt
+pyttsx3>=2.90
+vosk>=0.3
+Pillow>=10,<13
+pytesseract>=0.3,<0.4

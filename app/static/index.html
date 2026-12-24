@@ -26,6 +26,8 @@
         <button data-view="coding">Coding</button>
         <button data-view="tasks">Tasks</button>
         <button data-view="research">Research</button>
+        <button data-view="media">Media</button>
+        <button data-view="evaluation">Evaluation</button>
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
@@ -254,6 +256,50 @@
         </div>
         <div id="research-status" class="status-line"></div>
         <pre id="research-result" class="document-result"></pre>
+      </section>
+      <section id="view-media" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Voice and vision</h2>
+            <p>Optional local modules. Dependencies and vision models require separate approval.</p>
+          </div>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">TTS text <textarea id="media-text" rows="3"></textarea></label>
+          <div class="form-actions full-field"><button id="media-tts" class="primary">Speak</button></div>
+          <label class="full-field">Media path <input id="media-path" placeholder="audio.wav or image.png"></label>
+          <label class="full-field">Vosk model path <input id="media-model-path"></label>
+          <div class="form-actions full-field"><button id="media-stt" class="secondary">Transcribe</button><button id="media-ocr" class="secondary">OCR image</button></div>
+          <label class="full-field">Vision model <input id="media-vision-model" placeholder="installed vision model"></label>
+          <label class="full-field">Vision prompt <input id="media-prompt" value="Describe this image."></label>
+          <div class="form-actions full-field"><button id="media-analyze" class="primary">Analyze image</button></div>
+        </div>
+        <div id="media-status" class="status-line"></div>
+        <pre id="media-result" class="document-result"></pre>
+      </section>
+      <section id="view-evaluation" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Evaluation and self-improvement</h2>
+            <p>Research proposals apply to memory/knowledge only after your approval. Code/model changes require manual review.</p>
+          </div>
+          <button id="evaluation-resources" class="secondary">Resource check</button>
+        </div>
+        <div class="settings-form">
+          <label>Model <input id="evaluation-model" value="qwen2.5:0.5b"></label>
+          <label>Examples JSON <textarea id="evaluation-examples">[{"expected":"ஆம்"}]</textarea></label>
+          <label>Responses JSON <textarea id="evaluation-responses">["ஆம்"]</textarea></label>
+          <div class="form-actions"><button id="evaluation-run" class="primary">Run evaluation</button></div>
+          <label>Proposal kind
+            <select id="proposal-kind"><option value="memory">Memory</option><option value="knowledge">Knowledge</option><option value="code">Code</option><option value="model">Model</option></select>
+          </label>
+          <label>Proposal content <input id="proposal-content"></label>
+          <label class="full-field">Rationale <input id="proposal-rationale"></label>
+          <div class="form-actions full-field"><button id="proposal-create" class="primary">Create proposal</button></div>
+        </div>
+        <div id="evaluation-status" class="status-line"></div>
+        <pre id="evaluation-result" class="document-result"></pre>
+        <div id="evaluation-proposals" class="card-list"></div>
       </section>
       <section id="view-settings" class="view">
         <div class="panel-header">

@@ -158,3 +158,47 @@ class ResearchQueryRequest(BaseModel):
 
 class ResearchUrlRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
+
+
+class MediaTextRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=10000)
+    confirm: bool = False
+
+
+class MediaPathRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    model_path: str | None = Field(default=None, max_length=500)
+
+
+class MediaAnalyzeRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    prompt: str = Field(default="Describe this image.", max_length=2000)
+    model: str = Field(min_length=1, max_length=200)
+    confirm: bool = False
+
+
+class EvaluationRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    examples: list[dict] = Field(min_length=1, max_length=1000)
+    responses: list[str] = Field(max_length=1000)
+
+
+class FeedbackRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=8000)
+    corrected_response: str | None = Field(default=None, max_length=8000)
+    rating: int | None = Field(default=None, ge=1, le=5)
+
+
+class ProposalCreateRequest(BaseModel):
+    kind: Literal["memory", "knowledge", "code", "model"]
+    content: str = Field(min_length=1, max_length=20000)
+    rationale: str = Field(min_length=1, max_length=2000)
+
+
+class ProposalApproveRequest(BaseModel):
+    confirm: bool = False
+
+
+class ResearchLogRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=200)
+    findings: str = Field(min_length=1, max_length=20000)

@@ -9,11 +9,13 @@ from fastapi.staticfiles import StaticFiles
 
 from app import ollama
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
+from app.config import BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, MEDIA_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
 from app.coding import CodingService
 from app.database import Database
 from app.documents import DocumentService
+from app.evaluation import EvaluationService
 from app.hardware import detect_hardware
+from app.media import MediaService
 from app.research import ResearchService
 from app.tasks import AutomationService, TaskService
 from app.schemas import (
@@ -31,6 +33,14 @@ from app.schemas import (
     MemoryCreate,
     MemoryUpdate,
     ModelAction,
+    EvaluationRequest,
+    FeedbackRequest,
+    MediaAnalyzeRequest,
+    MediaPathRequest,
+    MediaTextRequest,
+    ProposalApproveRequest,
+    ProposalCreateRequest,
+    ResearchLogRequest,
     ResearchQueryRequest,
     ResearchUrlRequest,
     ScheduleCreateRequest,
@@ -50,7 +60,7 @@ async def lifespan(app: FastAPI):
     automation_service.stop()
 
 
-app = FastAPI(title="Sathish AI", version="0.6.0", lifespan=lifespan)
+app = FastAPI(title="Sathish AI", version="0.9.0", lifespan=lifespan)
 settings_store = SettingsStore(SETTINGS_PATH)
 database = Database(DB_PATH)
 document_service = DocumentService(DOCUMENT_DIR)
@@ -58,6 +68,8 @@ coding_service = CodingService(BASE_DIR, BACKUP_DIR)
 task_service = TaskService(TASK_DB_PATH, coding_service)
 automation_service = AutomationService(task_service)
 research_service = ResearchService()
+media_service = MediaService(MEDIA_DIR)
+evaluation_service = EvaluationService(EVALUATION_DB_PATH)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MINIMUM_RAM_GB = {
@@ -497,6 +509,104 @@ async def research_run(payload: ResearchQueryRequest) -> dict:
         return await research_service.run_research(payload.query.strip())
     except Exception as error:
         raise research_error(error)
+
+
+def media_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.get("/api/media/status")
+def media_status() -> dict:
+    return media_service.status()
+
+
+@app.post("/api/media/tts")
+def media_tts(payload: MediaTextRequest) -> dict:
+    try:
+        return media_service.speak(payload.text, payload.confirm)
+    except Exception as error:
+        raise media_error(error)
+
+
+@app.post("/api/media/stt")
+def media_stt(payload: MediaPathRequest) -> dict:
+    if not payload.model_path:
+        raise HTTPException(status_code=400, detail="Vosk model_path is required.")
+    try:
+        return media_service.transcribe(payload.path, payload.model_path)
+    except Exception as error:
+        raise media_error(error)
+
+
+@app.post("/api/media/ocr")
+def media_ocr(payload: MediaPathRequest) -> dict:
+    try:
+        return media_service.ocr_image(payload.path)
+    except Exception as error:
+        raise media_error(error)
+
+
+@app.post("/api/media/analyze")
+async def media_analyze(payload: MediaAnalyzeRequest) -> dict:
+    try:
+        return await media_service.analyze_image(payload.path, payload.prompt, payload.model, payload.confirm)
+    except Exception as error:
+        raise media_error(error)
+
+
+def evaluation_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.post("/api/evaluation/evaluate")
+def evaluate_model(payload: EvaluationRequest) -> dict:
+    try:
+        return evaluation_service.evaluate(payload.model, payload.examples, payload.responses)
+    except Exception as error:
+        raise evaluation_error(error)
+
+
+@app.post("/api/evaluation/feedback", status_code=201)
+def add_feedback(payload: FeedbackRequest) -> dict:
+    return evaluation_service.add_feedback(payload.message, payload.corrected_response, payload.rating)
+
+
+@app.post("/api/evaluation/proposals", status_code=201)
+def create_proposal(payload: ProposalCreateRequest) -> dict:
+    try:
+        return evaluation_service.create_proposal(payload.kind, payload.content, payload.rationale)
+    except Exception as error:
+        raise evaluation_error(error)
+
+
+@app.get("/api/evaluation/proposals")
+def list_proposals() -> list[dict]:
+    return evaluation_service.list_proposals()
+
+
+@app.post("/api/evaluation/proposals/{proposal_id}/approve")
+def approve_proposal(proposal_id: int, payload: ProposalApproveRequest) -> dict:
+    try:
+        return evaluation_service.approve_proposal(proposal_id, payload.confirm, database)
+    except Exception as error:
+        raise evaluation_error(error)
+
+
+@app.post("/api/evaluation/research", status_code=201)
+def add_research_log(payload: ResearchLogRequest) -> dict:
+    return evaluation_service.add_research_log(payload.topic, payload.findings)
+
+
+@app.get("/api/evaluation/research")
+def list_research_logs() -> list[dict]:
+    return evaluation_service.list_research_logs()
+
+
+@app.get("/api/evaluation/resources")
+def evaluation_resources() -> dict:
+    return evaluation_service.resource_check()
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:
