@@ -71,47 +71,28 @@
           </div>
         </div>
         <div class="composer">
-          <div class="composer-options">
-            <div class="quick-menu">
-              <button id="quick-plus" class="secondary icon-button" type="button" aria-label="Quick actions">＋</button>
-              <div id="quick-menu" class="quick-menu-list" hidden>
-                <button type="button" data-action="upload-pdf">📄 Upload PDF</button>
-                <button type="button" data-action="new-chat">➕ New chat</button>
-                <button type="button" data-action="math">📐 Math workspace</button>
-                <button type="button" data-action="media-image">🎨 Generate image</button>
-                <button type="button" data-action="media-voice">🎤 Voice command</button>
-                <button type="button" data-action="dashboard">📊 Dashboard</button>
+          <div class="composer-box">
+            <textarea id="message-input" rows="2" placeholder="Message Sathish AI... Tamil, English, or Hindi. /image and /math commands work."></textarea>
+            <div class="composer-box-actions">
+              <div class="quick-menu">
+                <button id="quick-plus" class="secondary icon-button" type="button" aria-label="Quick actions">＋</button>
+                <div id="quick-menu" class="quick-menu-list" hidden>
+                  <button type="button" data-action="upload-pdf">📄 Upload PDF</button>
+                  <button type="button" data-action="new-chat">➕ New chat</button>
+                  <button type="button" data-action="math">📐 Math workspace</button>
+                  <button type="button" data-action="media-image">🎨 Generate image</button>
+                  <button type="button" data-action="media-voice">🎤 Voice command</button>
+                  <button type="button" data-action="dashboard">📊 Dashboard</button>
+                </div>
+              </div>
+              <div class="composer-icons">
+                <button id="voice-input-button" class="secondary icon-button" type="button" aria-label="Start voice typing" title="Voice typing (auto language)">🎤</button>
+                <button id="send-button" class="primary icon-button" type="button" aria-label="Send message" title="Send">➤</button>
+                <button id="stop-button" class="danger icon-button" type="button" aria-label="Stop generation" title="Stop" hidden>⏹</button>
               </div>
             </div>
-            <label>Model <select id="model-select"><option value="">No models installed</option></select></label>
-            <label>Mode
-              <select id="mode-select">
-                <option value="fast">Fast</option>
-                <option value="balanced" selected>Balanced</option>
-                <option value="deep_thinking">Deep Thinking</option>
-                <option value="research">Research</option>
-                <option value="coding">Coding</option>
-                <option value="agent">Agent planning</option>
-              </select>
-            </label>
-            <label class="checkbox-label"><input type="checkbox" id="use-rag"> Use memory</label>
-            <label>Voice
-              <select id="voice-lang">
-                <option value="ta-IN">Tamil</option>
-                <option value="en-IN">English</option>
-                <option value="hi-IN">Hindi</option>
-              </select>
-            </label>
           </div>
-          <div class="input-row">
-            <textarea id="message-input" rows="3" placeholder="Type a message in Tamil, English, or Hindi..."></textarea>
-            <div class="input-actions">
-              <button id="voice-input-button" class="secondary icon-button" type="button" aria-label="Start voice typing" title="Voice typing (Tamil, English, Hindi)">🎤</button>
-              <button id="send-button" class="primary icon-button" type="button" aria-label="Send message" title="Send">➤</button>
-              <button id="stop-button" class="danger icon-button" type="button" aria-label="Stop generation" title="Stop" hidden>⏹</button>
-            </div>
-          </div>
-          <div id="chat-status" class="status-line">Enter to send. Commands: /image &lt;prompt&gt;, /math &lt;latex&gt;. 🎤 tap to speak (Tamil, English, Hindi).</div>
+          <div id="chat-status" class="status-line">Enter to send. Commands: /image &lt;prompt&gt;, /math &lt;latex&gt;. 🎤 tap to speak (auto language detection).</div>
         </div>
       </section>
       <section id="view-models" class="view">

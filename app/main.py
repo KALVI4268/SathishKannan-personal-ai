@@ -1040,6 +1040,29 @@ def build_system_prompt(settings: AppSettings, mode: str) -> str:
     return "\n".join(parts)
 
 
+def choose_chat_model(requested: str | None, default: str, installed_names: set[str]) -> str:
+    if requested:
+        return requested
+    if default in installed_names:
+        return default
+    if installed_names:
+        return sorted(installed_names)[0]
+    return default
+
+
+def is_repeating_sequence(tokens: list[str], min_repeats: int = 3, max_period: int = 12) -> bool:
+    for period in range(2, max_period + 1):
+        if len(tokens) < period * min_repeats:
+            continue
+        segment = tokens[-period:]
+        if all(
+            tokens[len(tokens) - period * repeat : len(tokens) - period * (repeat - 1)] == segment
+            for repeat in range(1, min_repeats + 1)
+        ):
+            return True
+    return False
+
+
 @app.post("/api/chat")
 async def chat(request: ChatRequest) -> StreamingResponse:
     settings = settings_store.load()
@@ -1058,7 +1081,6 @@ async def chat(request: ChatRequest) -> StreamingResponse:
         user_content = request.messages[-1].content
         history = [message.model_dump() for message in request.messages]
     mode = request.mode or settings.mode
-    model = request.model or settings.default_model
     context_length = request.context_length or settings.context_length
     base_url = ollama.get_base_url()
     try:
@@ -1066,13 +1088,14 @@ async def chat(request: ChatRequest) -> StreamingResponse:
     except (httpx.HTTPError, ValueError):
         raise HTTPException(status_code=503, detail="Ollama is not running or is not reachable.")
     installed_names = {item.get("name") or item.get("model") for item in installed}
+    model = choose_chat_model(request.model, settings.default_model, installed_names)
     if model not in installed_names:
         raise HTTPException(
             status_code=400,
-            detail=f"Model '{model}' is not installed. Install it from the Models page.",
+            detail=f"Model '{model}' is not installed. Install it from the Models page or Settings.",
         )
     system_content = build_system_prompt(settings, mode)
-    if request.use_rag:
+    if request.use_rag is not False:
         context_items = database.retrieve_context(user_content, limit=3)
         if context_items:
             context_text = "\n\n".join(
@@ -1092,16 +1115,27 @@ async def chat(request: ChatRequest) -> StreamingResponse:
             "num_ctx": context_length,
             "temperature": MODE_SETTINGS[mode]["temperature"],
             "num_predict": MODE_SETTINGS[mode]["num_predict"],
+            "repeat_penalty": 1.15,
+            "frequency_penalty": 0.4,
+            "presence_penalty": 0.4,
         },
     }
 
     async def generate():
         assistant_content = ""
+        tokens: list[str] = []
         async for item in ollama.stream_chat(base_url, payload):
-            assistant_content += item.get("message", {}).get("content", "")
-            if item.get("done") and request.conversation_id is not None and assistant_content:
-                database.add_message(request.conversation_id, "assistant", assistant_content)
+            piece = item.get("message", {}).get("content", "")
+            if piece:
+                assistant_content += piece
+                tokens.extend(piece.split())
+                if is_repeating_sequence(tokens[-36:]):
+                    break
             yield json.dumps(item, ensure_ascii=False) + "\n"
+            if item.get("done"):
+                break
+        if request.conversation_id is not None and assistant_content:
+            database.add_message(request.conversation_id, "assistant", assistant_content)
 
     return StreamingResponse(generate(), media_type="application/x-ndjson")
 

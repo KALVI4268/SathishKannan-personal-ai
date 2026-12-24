@@ -833,3 +833,48 @@ main {
 .input-actions .icon-button {
   padding: 9px 12px;
 }
+
+/* Composer: single rounded message box with icons inside */
+.composer {
+  max-width: 820px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.composer-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow);
+}
+
+.composer-box:focus-within {
+  border-color: var(--primary);
+}
+
+.composer-box textarea {
+  border: none;
+  background: transparent;
+  resize: none;
+  padding: 4px 2px;
+  width: 100%;
+}
+
+.composer-box textarea:focus {
+  outline: none;
+}
+
+.composer-box-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.composer-icons {
+  display: flex;
+  gap: 8px;
+}

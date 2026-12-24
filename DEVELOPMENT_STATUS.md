@@ -164,6 +164,12 @@
 - A microphone icon button in the chat composer starts browser speech recognition, converts speech to text directly into the message input, and supports Tamil, English, and Hindi with a language selector that follows the configured app language.
 - Send and stop controls are icon buttons, and the recording state is highlighted; browsers without speech recognition fall back to guidance for Chrome/Edge or the offline Vosk transcription in the Media panel.
 
+### Composer redesign and generation safeguards
+
+- The composer is now a single rounded message box with quick actions, microphone, send, and stop icons inside it; model, mode, memory, and voice-language selectors were removed from the composer and remain in Settings.
+- Chat automatically uses the configured default model with fallback to an installed model, automatically retrieves relevant memory context, and auto-detects the voice language from the spoken script with one restart on mismatch.
+- Repetition is controlled with Ollama repeat, frequency, and presence penalties plus a streaming guard that stops generation when a short token cycle repeats, addressing small-model looping responses.
+
 ## Remaining work
 
 - Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
@@ -184,7 +190,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **110 passed, 1 warning in 4.93s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **112 passed, 1 warning in 4.52s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
