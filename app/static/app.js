@@ -1983,6 +1983,25 @@ async function saveSettings(event) {
   }
 }
 
+function initNavSearch() {
+  const input = byId("nav-search");
+  input.addEventListener("input", () => {
+    const query = input.value.trim().toLowerCase();
+    document.querySelectorAll(".main-nav button").forEach((button) => {
+      button.hidden = query !== "" && !button.textContent.toLowerCase().includes(query);
+    });
+    document.querySelectorAll(".nav-group").forEach((group) => {
+      let hasVisible = false;
+      let sibling = group.nextElementSibling;
+      while (sibling && !sibling.classList.contains("nav-group")) {
+        if (sibling.tagName === "BUTTON" && !sibling.hidden) hasVisible = true;
+        sibling = sibling.nextElementSibling;
+      }
+      group.hidden = query !== "" && !hasVisible;
+    });
+  });
+}
+
 function bindEvents() {
   document.querySelectorAll(".main-nav button").forEach((button) => {
     button.addEventListener("click", () => showView(button.dataset.view));
@@ -2069,6 +2088,7 @@ function bindEvents() {
   byId("math-tex").addEventListener("input", renderMathPreview);
   byId("math-display").addEventListener("change", renderMathPreview);
   initMathScale();
+  initNavSearch();
   byId("evaluation-run").addEventListener("click", runEvaluation);
   byId("proposal-create").addEventListener("click", createProposal);
   byId("evaluation-resources").addEventListener("click", checkEvaluationResources);
