@@ -1,6 +1,6 @@
 # SathishKannan Personal AI
 
-A private, local-first personal AI platform for owner Sathish Kannan. Phase 1 provides hardware detection, an offline chat interface, local Ollama inference, model management, reasoning-mode prompts, and persistent settings.
+A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 and 2 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, and lightweight RAG retrieval.
 
 ## Architecture
 
@@ -10,6 +10,7 @@ Phase 1 uses:
 - A lightweight HTML, CSS, and JavaScript interface with no external CDN dependencies.
 - Ollama on `127.0.0.1:11434` for CPU inference with quantized GGUF models.
 - Local JSON storage for settings in `data/settings.json`.
+- SQLite storage for conversations, messages, memories, and knowledge in `data/personal_ai.db`.
 - Loopback-only access on `127.0.0.1:8765`.
 
 The application does not call a commercial chat API. Ollama and the selected model must be installed before offline conversation works. Model downloads require explicit confirmation.
@@ -50,11 +51,14 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 
 ## Usage
 
-- **Chat:** select an installed model and a mode, type a message, and press Enter. Shift+Enter inserts a new line. Use **Stop** to cancel generation.
+- **Chat:** select an installed model and a mode, type a message, and press Enter. Shift+Enter inserts a new line. Use **Stop** to cancel generation. Enable **Use memory** for optional RAG retrieval.
+- **History:** open or delete locally saved conversations.
+- **Memory:** add, edit, search, delete, and export personal memory.
+- **Knowledge:** add, edit, search, and delete local knowledge items.
 - **Models:** review installed models and the hardware-aware catalog. Download and delete actions require confirmation.
 - **Settings:** customize the AI name, owner name, language, default model, context length, mode, response length, personality, and system instructions.
 - **Hardware:** inspect detected RAM, CPU, GPU, disk, and recommendations.
-- **New Chat:** clears the current in-memory conversation. Phase 1 does not persist conversation history.
+- **New Chat:** starts a new conversation. Saved conversations are available in **History**.
 
 Supported prompt modes are Fast, Balanced, Deep Thinking, Research, Coding, and Agent planning. Agent mode only produces plans in Phase 1; it has no execution tools.
 
@@ -69,6 +73,8 @@ app/
   main.py              FastAPI routes and prompt modes
   catalog.py           Model catalog and hardware recommendations
   config.py            Local settings storage
+  database.py          SQLite conversations, memories, and knowledge
+  search.py            Unicode-aware lightweight retrieval
   hardware.py          RAM, CPU, GPU, and disk detection
   ollama.py            Ollama API client and streaming
   schemas.py           Settings and request validation
@@ -103,7 +109,7 @@ Tests do not download models or require Ollama.
 
 ## Backup and recovery
 
-Back up the `data/` folder to preserve settings. Phase 1 stores no conversation history, so there are no chat transcripts to back up. Reinstall dependencies with `scripts\install_windows.bat` if the virtual environment is damaged.
+Back up the `data/` folder to preserve settings, conversations, memories, and knowledge. The Memory panel also exports a JSON backup. Reinstall dependencies with `scripts\install_windows.bat` if the virtual environment is damaged.
 
 ## Security and licenses
 
@@ -111,7 +117,7 @@ See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Phase 1 has no fi
 
 ## Current limitations
 
-- No persistent conversation history or long-term memory yet.
+- Advanced semantic search and automatic learning improvements are still planned.
 - No document, OCR, coding-agent, web-research, voice, or vision modules yet.
 - Small models can produce incorrect answers, especially in Tamil.
 - Real model inference has not been verified in the development sandbox; see `DEVELOPMENT_STATUS.md`.

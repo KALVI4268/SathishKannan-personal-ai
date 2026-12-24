@@ -1,6 +1,8 @@
 # Development Status
 
-## Phase 1: completed implementation
+## Completed phases
+
+### Phase 1: local LLM and chat
 
 - Hardware detection for platform, CPU, RAM, Windows GPU, and disk.
 - Hardware-aware model and context recommendations.
@@ -13,23 +15,43 @@
 - Windows installation, launch, and test scripts.
 - User manual, security documentation, troubleshooting guide, and license summary.
 
-## Phase 1 known issues and limitations
+### Phase 2: memory and knowledge
 
-- Conversation history and long-term memory are not implemented; they belong to Phase 2.
-- Markdown rendering, attachments, OCR, documents, coding tools, web research, voice, and vision are not implemented.
+- SQLite database at `data/personal_ai.db`.
+- Persistent conversations and messages with history, open, and delete controls.
+- Editable, searchable, deletable, and exportable personal memory.
+- Editable and searchable local knowledge base.
+- Lightweight Unicode-aware TF-IDF retrieval for Tamil, Hindi, and English.
+- Optional RAG context in chat with untrusted-content instructions.
+- History, Memory, and Knowledge interface panels.
+
+## Pending phases
+
+- Phase 3: PDF, Word, Excel, CSV, OCR, and batch processing.
+- Phase 4: coding agent, project workspace, and Git integration.
+- Phase 5: intelligent tasks, checkpoints, and automation.
+- Phase 6: web research, source verification, and citations.
+- Phase 7: excluded by owner; Kalvi Natham integration will be handled separately.
+- Phase 8: optional voice, vision, and multilingual enhancements.
+- Phase 9: model evaluation, fine-tuning research, and research + owner-approval self-improvement.
+
+## Known issues and limitations
+
+- Markdown rendering, attachments, OCR, documents, coding tools, web research, voice, and vision are not implemented yet.
 - Small models can hallucinate and have limited Tamil/Hindi quality.
 - Real Ollama inference and model downloads have not been run in the development sandbox.
 - GPU detection currently supports Windows through PowerShell CIM.
+- Self-improvement will propose research/feedback changes but will not apply code or model changes without owner approval.
 
 ## Test results
 
-- `python -m pytest -q`: **19 passed, 1 warning in 0.34s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **26 passed, 1 warning in 0.66s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall` and JavaScript `node --check`: passed.
-- Loopback smoke test: `/`, `/api/health`, and `/api/hardware` returned expected responses. Ollama was not running in the sandbox.
+- Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
 
 ## Next steps
 
-1. On the owner's Windows computer, install Ollama and the recommended small model with explicit approval.
-2. Verify streaming chat, stop, model download/delete, settings persistence, and offline operation.
-3. After owner authorization, begin Phase 2 persistent memory and conversation history.
+1. Implement and test Phase 3 document processing.
+2. On the owner's Windows computer, verify Phases 1 and 2 with Ollama and a small model approved for download.
+3. Continue through the remaining approved phases without Kalvi Natham integration.

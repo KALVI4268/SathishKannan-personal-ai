@@ -17,11 +17,12 @@ Install Python 3.10+, Ollama, and the project dependencies. Run `scripts\install
 - **Enter** sends a message.
 - **Shift+Enter** starts a new line.
 - **Stop** cancels the current generation.
-- **New Chat** clears the current conversation.
+- **New Chat** starts a new conversation; previous conversations remain in **History**.
+- **Use memory** enables optional retrieval from local memories and knowledge.
 - The model selector lists only installed models.
 - The mode selector changes the system prompt and inference limits.
 
-Phase 1 conversations exist only in the current browser page. Closing or refreshing the page clears them.
+Conversations are saved in SQLite. Open **History** to reopen or delete them.
 
 ## Modes
 
@@ -60,7 +61,7 @@ The interface accepts Tamil Unicode, English, and Hindi. Very small models have 
 
 ## Backup
 
-Copy the `data/` folder to a safe location to back up settings. There is no Phase 1 conversation history to export.
+Copy the `data/` folder to a safe location to back up settings, conversations, memories, and knowledge. The Memory panel can also export `memory-backup.json`.
 
 ## Stopping the application
 

@@ -296,6 +296,15 @@ main {
   font-size: 13px;
 }
 
+.composer-options .checkbox-label input {
+  width: auto;
+}
+
+#memory-search,
+#knowledge-search {
+  max-width: 520px;
+}
+
 .input-row {
   display: flex;
   gap: 10px;

@@ -8,6 +8,7 @@ from app.schemas import AppSettings
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 SETTINGS_PATH = DATA_DIR / "settings.json"
+DB_PATH = DATA_DIR / "personal_ai.db"
 
 
 class SettingsStore:

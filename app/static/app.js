@@ -5,12 +5,16 @@ const state = {
   modelsData: null,
   hardware: null,
   messages: [],
+  currentConversationId: null,
   streaming: false,
   abortController: null,
 };
 
 const viewDetails = {
   chat: ["Chat", "Offline local conversation"],
+  history: ["History", "Locally saved conversations"],
+  memory: ["Memory", "Owner-controlled long-term memory"],
+  knowledge: ["Knowledge", "Local knowledge base and RAG retrieval"],
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
@@ -96,6 +100,33 @@ function showWelcome() {
   container.append(welcome);
 }
 
+function messageBubble(role, content) {
+  const bubble = makeElement("div", `message ${role}`);
+  const label = role === "user" ? "You" : state.settings?.ai_name || "AI";
+  bubble.append(makeElement("span", "message-label", label), makeElement("span", "message-content", content));
+  return bubble;
+}
+
+function appendMessage(role, content) {
+  const container = byId("messages");
+  container.querySelector(".welcome")?.remove();
+  const bubble = messageBubble(role, content);
+  container.append(bubble);
+  container.scrollTop = container.scrollHeight;
+  return { bubble, text: bubble.querySelector(".message-content") };
+}
+
+function renderMessages() {
+  if (!state.messages.length) {
+    showWelcome();
+    return;
+  }
+  const container = byId("messages");
+  container.replaceChildren();
+  for (const message of state.messages) container.append(messageBubble(message.role, message.content));
+  container.scrollTop = container.scrollHeight;
+}
+
 async function loadHealth() {
   try {
     const response = await request("/api/health");
@@ -103,11 +134,10 @@ async function loadHealth() {
     const status = byId("ollama-status");
     status.textContent = data.ollama_connected ? "Ollama connected" : "Ollama not running";
     status.className = `status-dot ${data.ollama_connected ? "connected" : "disconnected"}`;
-  } catch (error) {
+  } catch {
     const status = byId("ollama-status");
     status.textContent = "Server unavailable";
     status.className = "status-dot disconnected";
-    setStatus("chat-status", error.message, true);
   }
 }
 
@@ -182,8 +212,7 @@ function renderModels() {
   }
   for (const model of data.catalog || []) {
     const card = makeElement("div", "card");
-    const title = makeElement("h4", "", model.name);
-    card.append(title);
+    card.append(makeElement("h4", "", model.name));
     const badges = makeElement("div");
     badges.append(makeElement("span", "badge", `${model.parameters_b}B parameters`));
     badges.append(makeElement("span", "badge", model.license));
@@ -212,8 +241,9 @@ function populateModelSelects() {
   if (!data) return;
   const installed = data.installed || [];
   if (!installed.length) {
-    chatSelect.append(makeElement("option", "", "Install a model first"));
-    chatSelect.firstChild.value = "";
+    const option = makeElement("option", "", "Install a model first");
+    option.value = "";
+    chatSelect.append(option);
     chatSelect.disabled = true;
   } else {
     chatSelect.disabled = false;
@@ -276,16 +306,74 @@ async function loadSettings() {
   document.title = `${state.settings.ai_name} - Private local AI`;
 }
 
-function appendMessage(role, content) {
-  const container = byId("messages");
-  container.querySelector(".welcome")?.remove();
-  const bubble = makeElement("div", `message ${role}`);
-  const label = role === "user" ? "You" : state.settings?.ai_name || "AI";
-  const text = makeElement("span", "message-content", content);
-  bubble.append(makeElement("span", "message-label", label), text);
-  container.append(bubble);
-  container.scrollTop = container.scrollHeight;
-  return { bubble, text };
+async function loadConversations() {
+  try {
+    const response = await request("/api/conversations");
+    const conversations = await response.json();
+    const container = byId("conversation-list");
+    container.replaceChildren();
+    if (!conversations.length) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", "No saved conversations"), makeElement("p", "", "Start a chat to create one."));
+      container.append(card);
+    }
+    for (const conversation of conversations) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", conversation.title));
+      card.append(makeElement("p", "", new Date(conversation.updated_at).toLocaleString()));
+      const actions = makeElement("div", "card-actions");
+      const open = makeElement("button", "primary", "Open");
+      open.addEventListener("click", () => openConversation(conversation.id));
+      const remove = makeElement("button", "danger", "Delete");
+      remove.addEventListener("click", () => deleteConversation(conversation.id));
+      actions.append(open, remove);
+      card.append(actions);
+      container.append(card);
+    }
+    setStatus("history-status", `${conversations.length} conversation(s) saved locally.`);
+  } catch (error) {
+    setStatus("history-status", error.message, true);
+  }
+}
+
+async function openConversation(conversationId) {
+  try {
+    const response = await request(`/api/conversations/${conversationId}/messages`);
+    const messages = await response.json();
+    state.currentConversationId = conversationId;
+    state.messages = messages.map((message) => ({ role: message.role, content: message.content }));
+    renderMessages();
+    showView("chat");
+  } catch (error) {
+    setStatus("history-status", error.message, true);
+  }
+}
+
+async function deleteConversation(conversationId) {
+  if (!window.confirm("Delete this conversation and its messages?")) return;
+  try {
+    await request(`/api/conversations/${conversationId}`, { method: "DELETE" });
+    if (state.currentConversationId === conversationId) {
+      state.currentConversationId = null;
+      state.messages = [];
+      renderMessages();
+    }
+    await loadConversations();
+  } catch (error) {
+    setStatus("history-status", error.message, true);
+  }
+}
+
+async function ensureConversation(content) {
+  if (state.currentConversationId) return;
+  const response = await request("/api/conversations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: content.slice(0, 60) }),
+  });
+  const conversation = await response.json();
+  state.currentConversationId = conversation.id;
+  await loadConversations();
 }
 
 async function sendMessage() {
@@ -298,24 +386,29 @@ async function sendMessage() {
     setStatus("chat-status", "Install a model from the Models page first.", true);
     return;
   }
-  const history = [...state.messages, { role: "user", content }];
-  state.messages = history;
-  input.value = "";
-  appendMessage("user", content);
-  const assistant = { role: "assistant", content: "" };
-  state.messages.push(assistant);
-  const assistantView = appendMessage("assistant", "");
   state.streaming = true;
-  state.abortController = new AbortController();
   byId("send-button").disabled = true;
   byId("stop-button").hidden = false;
-  setStatus("chat-status", "Waiting for the local model...");
+  state.abortController = new AbortController();
+  let assistant = null;
+  let assistantView = null;
+  setStatus("chat-status", "Saving conversation...");
   try {
+    await ensureConversation(content);
+    state.messages.push({ role: "user", content });
+    input.value = "";
+    appendMessage("user", content);
+    assistant = { role: "assistant", content: "" };
+    state.messages.push(assistant);
+    assistantView = appendMessage("assistant", "");
+    setStatus("chat-status", "Waiting for the local model...");
     const response = await request("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        messages: history,
+        conversation_id: state.currentConversationId,
+        message: content,
+        use_rag: byId("use-rag").checked,
         model,
         mode: byId("mode-select").value,
         context_length: Number(state.settings?.context_length || 2048),
@@ -336,12 +429,12 @@ async function sendMessage() {
       assistantView.bubble.remove();
       setStatus("chat-status", "The model returned an empty response.", true);
     } else {
-      setStatus("chat-status", "Response complete.");
+      setStatus("chat-status", "Response complete and saved locally.");
     }
   } catch (error) {
-    if (!assistant.content) {
+    if (assistant && !assistant.content) {
       state.messages = state.messages.filter((message) => message !== assistant);
-      assistantView.bubble.remove();
+      assistantView?.bubble.remove();
     }
     setStatus("chat-status", error.name === "AbortError" ? "Generation stopped." : error.message, error.name !== "AbortError");
   } finally {
@@ -350,6 +443,169 @@ async function sendMessage() {
     byId("send-button").disabled = false;
     byId("stop-button").hidden = true;
     input.focus();
+  }
+}
+
+async function renderMemories(items) {
+  const container = byId("memory-list");
+  container.replaceChildren();
+  if (!items.length) {
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", "No memories found"), makeElement("p", "", "Add a memory or change the search."));
+    container.append(card);
+    return;
+  }
+  for (const item of items) {
+    const card = makeElement("div", "card");
+    card.append(makeElement("h4", "", item.kind));
+    card.append(makeElement("p", "", item.content));
+    if (Object.keys(item.metadata || {}).length) card.append(makeElement("p", "", JSON.stringify(item.metadata)));
+    const actions = makeElement("div", "card-actions");
+    const edit = makeElement("button", "secondary", "Edit");
+    edit.addEventListener("click", async () => {
+      const content = window.prompt("Edit memory", item.content);
+      if (content === null || !content.trim()) return;
+      try {
+        await request(`/api/memories/${item.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: content.trim() }),
+        });
+        await loadMemories(byId("memory-search").value);
+      } catch (error) {
+        setStatus("memory-status", error.message, true);
+      }
+    });
+    const remove = makeElement("button", "danger", "Delete");
+    remove.addEventListener("click", async () => {
+      if (!window.confirm("Delete this memory?")) return;
+      try {
+        await request(`/api/memories/${item.id}`, { method: "DELETE" });
+        await loadMemories(byId("memory-search").value);
+      } catch (error) {
+        setStatus("memory-status", error.message, true);
+      }
+    });
+    actions.append(edit, remove);
+    card.append(actions);
+    container.append(card);
+  }
+}
+
+async function loadMemories(query = "") {
+  try {
+    const response = await request(`/api/memories?q=${encodeURIComponent(query)}`);
+    await renderMemories(await response.json());
+  } catch (error) {
+    setStatus("memory-status", error.message, true);
+  }
+}
+
+async function addMemory(event) {
+  event.preventDefault();
+  try {
+    await request("/api/memories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: byId("memory-kind").value,
+        content: byId("memory-content").value.trim(),
+        metadata: {},
+      }),
+    });
+    byId("memory-content").value = "";
+    setStatus("memory-status", "Memory saved locally.");
+    await loadMemories(byId("memory-search").value);
+  } catch (error) {
+    setStatus("memory-status", error.message, true);
+  }
+}
+
+async function exportMemories() {
+  try {
+    const response = await request("/api/memories/export");
+    const data = await response.json();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "memory-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    setStatus("memory-status", "Memory backup downloaded.");
+  } catch (error) {
+    setStatus("memory-status", error.message, true);
+  }
+}
+
+async function loadKnowledge(query = "") {
+  try {
+    const response = await request(`/api/knowledge?q=${encodeURIComponent(query)}`);
+    const items = await response.json();
+    const container = byId("knowledge-list");
+    container.replaceChildren();
+    if (!items.length) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", "No knowledge found"), makeElement("p", "", "Add knowledge or change the search."));
+      container.append(card);
+      return;
+    }
+    for (const item of items) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", item.title));
+      card.append(makeElement("p", "", item.content));
+      if (item.source) card.append(makeElement("p", "", `Source: ${item.source}`));
+      const actions = makeElement("div", "card-actions");
+      const edit = makeElement("button", "secondary", "Edit content");
+      edit.addEventListener("click", async () => {
+        const content = window.prompt("Edit knowledge content", item.content);
+        if (content === null || !content.trim()) return;
+        try {
+          await request(`/api/knowledge/${item.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: content.trim() }),
+          });
+          await loadKnowledge(byId("knowledge-search").value);
+        } catch (error) {
+          setStatus("knowledge-status", error.message, true);
+        }
+      });
+      const remove = makeElement("button", "danger", "Delete");
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Delete this knowledge item?")) return;
+        try {
+          await request(`/api/knowledge/${item.id}`, { method: "DELETE" });
+          await loadKnowledge(byId("knowledge-search").value);
+        } catch (error) {
+          setStatus("knowledge-status", error.message, true);
+        }
+      });
+      actions.append(edit, remove);
+      card.append(actions);
+      container.append(card);
+    }
+  } catch (error) {
+    setStatus("knowledge-status", error.message, true);
+  }
+}
+
+async function addKnowledge(event) {
+  event.preventDefault();
+  try {
+    await request("/api/knowledge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: byId("knowledge-title").value.trim(),
+        content: byId("knowledge-content").value.trim(),
+        source: byId("knowledge-source").value.trim(),
+      }),
+    });
+    byId("knowledge-form").reset();
+    setStatus("knowledge-status", "Knowledge saved locally.");
+    await loadKnowledge(byId("knowledge-search").value);
+  } catch (error) {
+    setStatus("knowledge-status", error.message, true);
   }
 }
 
@@ -366,7 +622,6 @@ async function pullModel(model) {
       if (item.error) throw new Error(item.error);
       if (item.status) setStatus("model-status", `${model}: ${item.status}`);
     });
-    setStatus("model-status", `${model} download complete.`);
     await loadModels();
   } catch (error) {
     setStatus("model-status", error.message, true);
@@ -381,7 +636,6 @@ async function deleteModel(model) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model, confirm: true }),
     });
-    setStatus("model-status", `${model} deleted.`);
     await loadModels();
   } catch (error) {
     setStatus("model-status", error.message, true);
@@ -422,8 +676,9 @@ function bindEvents() {
   });
   byId("new-chat").addEventListener("click", () => {
     if (state.streaming) state.abortController?.abort();
+    state.currentConversationId = null;
     state.messages = [];
-    showWelcome();
+    renderMessages();
     setStatus("chat-status", "New conversation started.");
     byId("message-input").focus();
   });
@@ -445,6 +700,12 @@ function bindEvents() {
   byId("settings-form").addEventListener("submit", saveSettings);
   byId("refresh-models").addEventListener("click", loadModels);
   byId("refresh-hardware").addEventListener("click", loadHardware);
+  byId("refresh-history").addEventListener("click", loadConversations);
+  byId("memory-form").addEventListener("submit", addMemory);
+  byId("memory-search-button").addEventListener("click", () => loadMemories(byId("memory-search").value));
+  byId("memory-export").addEventListener("click", exportMemories);
+  byId("knowledge-form").addEventListener("submit", addKnowledge);
+  byId("knowledge-search-button").addEventListener("click", () => loadKnowledge(byId("knowledge-search").value));
 }
 
 async function init() {
@@ -455,7 +716,14 @@ async function init() {
   } catch (error) {
     setStatus("settings-status", error.message, true);
   }
-  await Promise.all([loadHealth(), loadHardware(), loadModels()]);
+  await Promise.all([
+    loadHealth(),
+    loadHardware(),
+    loadModels(),
+    loadConversations(),
+    loadMemories(),
+    loadKnowledge(),
+  ]);
 }
 
 init();

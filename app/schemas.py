@@ -1,10 +1,11 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Mode = Literal["fast", "balanced", "deep_thinking", "research", "coding", "agent"]
 Language = Literal["auto", "english", "tamil", "hindi"]
 ResponseLength = Literal["short", "medium", "long"]
+MemoryKind = Literal["personal", "preference", "project", "task"]
 
 
 class AppSettings(BaseModel):
@@ -25,12 +26,53 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1, max_length=50)
+    messages: list[ChatMessage] = Field(default_factory=list, max_length=50)
+    message: str | None = Field(default=None, max_length=8000)
+    conversation_id: int | None = Field(default=None, gt=0)
+    use_rag: bool = False
     model: str | None = Field(default=None, max_length=200)
     mode: Mode | None = None
     context_length: int | None = Field(default=None, ge=1024, le=4096)
+
+    @model_validator(mode="after")
+    def validate_input(self):
+        if self.conversation_id is not None:
+            if not self.message or not self.message.strip():
+                raise ValueError("message is required with conversation_id")
+            if self.messages:
+                raise ValueError("Use either messages or conversation_id with message")
+        elif not self.messages:
+            raise ValueError("messages or conversation_id with message is required")
+        return self
 
 
 class ModelAction(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     confirm: bool = False
+
+
+class ConversationCreate(BaseModel):
+    title: str = Field(default="New Chat", min_length=1, max_length=120)
+
+
+class MemoryCreate(BaseModel):
+    kind: MemoryKind = "personal"
+    content: str = Field(min_length=1, max_length=8000)
+    metadata: dict = Field(default_factory=dict)
+
+
+class MemoryUpdate(BaseModel):
+    content: str | None = Field(default=None, min_length=1, max_length=8000)
+    metadata: dict | None = None
+
+
+class KnowledgeCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=20000)
+    source: str = Field(default="", max_length=500)
+
+
+class KnowledgeUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    content: str | None = Field(default=None, min_length=1, max_length=20000)
+    source: str | None = Field(default=None, max_length=500)

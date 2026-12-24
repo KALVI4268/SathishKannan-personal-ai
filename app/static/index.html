@@ -19,6 +19,9 @@
       <button id="new-chat" class="primary full-width">+ New Chat</button>
       <nav class="main-nav">
         <button data-view="chat" class="active">Chat</button>
+        <button data-view="history">History</button>
+        <button data-view="memory">Memory</button>
+        <button data-view="knowledge">Knowledge</button>
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
@@ -59,6 +62,7 @@
                 <option value="agent">Agent planning</option>
               </select>
             </label>
+            <label class="checkbox-label"><input type="checkbox" id="use-rag"> Use memory</label>
           </div>
           <div class="input-row">
             <textarea id="message-input" rows="3" placeholder="Type a message in Tamil, English, or Hindi..."></textarea>
@@ -83,6 +87,68 @@
         <div id="installed-models" class="card-list"></div>
         <h3>Phase 1 catalog</h3>
         <div id="catalog-models" class="card-list"></div>
+      </section>
+      <section id="view-history" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Conversation history</h2>
+            <p>Conversations are saved locally in SQLite.</p>
+          </div>
+          <button id="refresh-history" class="secondary">Refresh</button>
+        </div>
+        <div id="history-status" class="status-line"></div>
+        <div id="conversation-list" class="card-list"></div>
+      </section>
+      <section id="view-memory" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Personal memory</h2>
+            <p>Owner-controlled long-term memory. Edit, delete, search, or export anytime.</p>
+          </div>
+          <button id="memory-export" class="secondary">Export backup</button>
+        </div>
+        <form id="memory-form" class="settings-form">
+          <label>Type
+            <select id="memory-kind">
+              <option value="personal">Personal</option>
+              <option value="preference">Preference</option>
+              <option value="project">Project</option>
+              <option value="task">Task</option>
+            </select>
+          </label>
+          <label class="full-field">Memory <textarea id="memory-content" rows="3" maxlength="8000" required></textarea></label>
+          <div class="form-actions full-field">
+            <button type="submit" class="primary">Add memory</button>
+            <span id="memory-status" class="status-line"></span>
+          </div>
+        </form>
+        <div class="panel-header">
+          <input id="memory-search" placeholder="Search memory">
+          <button id="memory-search-button" class="secondary">Search</button>
+        </div>
+        <div id="memory-list" class="card-list"></div>
+      </section>
+      <section id="view-knowledge" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Knowledge base</h2>
+            <p>Local documents and facts used by optional RAG retrieval.</p>
+          </div>
+        </div>
+        <form id="knowledge-form" class="settings-form">
+          <label>Title <input id="knowledge-title" maxlength="200" required></label>
+          <label>Source <input id="knowledge-source" maxlength="500"></label>
+          <label class="full-field">Content <textarea id="knowledge-content" rows="4" maxlength="20000" required></textarea></label>
+          <div class="form-actions full-field">
+            <button type="submit" class="primary">Add knowledge</button>
+            <span id="knowledge-status" class="status-line"></span>
+          </div>
+        </form>
+        <div class="panel-header">
+          <input id="knowledge-search" placeholder="Search knowledge">
+          <button id="knowledge-search-button" class="secondary">Search</button>
+        </div>
+        <div id="knowledge-list" class="card-list"></div>
       </section>
       <section id="view-settings" class="view">
         <div class="panel-header">

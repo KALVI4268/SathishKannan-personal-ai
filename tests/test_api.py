@@ -5,11 +5,13 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.config import SettingsStore
+from app.database import Database
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "settings_store", SettingsStore(tmp_path / "settings.json"))
+    monkeypatch.setattr(main, "database", Database(tmp_path / "personal_ai.db"))
     monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
     with TestClient(main.app) as test_client:
         yield test_client
@@ -93,3 +95,66 @@ def test_chat_streams_installed_model(client, monkeypatch):
     items = [json.loads(line) for line in response.text.splitlines() if line]
     assert items[0]["message"]["content"] == "Hello"
     assert items[-1]["done"] is True
+
+
+def test_conversation_api(client):
+    created = client.post("/api/conversations", json={"title": "Tamil chat"})
+    assert created.status_code == 201
+    conversation_id = created.json()["id"]
+    assert client.get("/api/conversations").json()[0]["title"] == "Tamil chat"
+    assert client.get(f"/api/conversations/{conversation_id}/messages").json() == []
+    assert client.delete(f"/api/conversations/{conversation_id}").status_code == 200
+    assert client.get(f"/api/conversations/{conversation_id}/messages").status_code == 404
+
+
+def test_memory_and_knowledge_api(client):
+    memory = client.post(
+        "/api/memories",
+        json={"kind": "personal", "content": "என் பெயர் Sathish", "metadata": {"source": "owner"}},
+    )
+    assert memory.status_code == 201
+    memory_id = memory.json()["id"]
+    assert client.get("/api/memories?q=Sathish").json()[0]["id"] == memory_id
+    updated = client.put(f"/api/memories/{memory_id}", json={"content": "Updated memory"})
+    assert updated.status_code == 200
+    assert len(client.get("/api/memories/export").json()) == 1
+    assert client.delete(f"/api/memories/{memory_id}").status_code == 200
+
+    knowledge = client.post(
+        "/api/knowledge",
+        json={"title": "TNPSC", "content": "Tamil Nadu public service examination", "source": "owner"},
+    )
+    assert knowledge.status_code == 201
+    knowledge_id = knowledge.json()["id"]
+    assert client.get("/api/knowledge?q=TNPSC").json()[0]["id"] == knowledge_id
+    assert client.put(f"/api/knowledge/{knowledge_id}", json={"source": "updated"}).status_code == 200
+    assert client.delete(f"/api/knowledge/{knowledge_id}").status_code == 200
+
+
+def test_chat_persists_conversation_and_uses_rag(client, monkeypatch):
+    conversation_id = client.post("/api/conversations", json={"title": "RAG chat"}).json()["id"]
+    client.post(
+        "/api/knowledge",
+        json={"title": "TNPSC", "content": "Tamil Nadu public service examination"},
+    )
+
+    async def fake_list_models(base_url):
+        return [{"name": "qwen2.5:0.5b"}]
+
+    async def fake_stream_chat(base_url, payload):
+        system_content = payload["messages"][0]["content"]
+        assert "Relevant local context" in system_content
+        assert "TNPSC" in system_content
+        yield {"message": {"role": "assistant", "content": "Vanakkam"}}
+        yield {"done": True}
+
+    monkeypatch.setattr(main.ollama, "list_models", fake_list_models)
+    monkeypatch.setattr(main.ollama, "stream_chat", fake_stream_chat)
+    response = client.post(
+        "/api/chat",
+        json={"conversation_id": conversation_id, "message": "TNPSC என்றால் என்ன?", "use_rag": True},
+    )
+    assert response.status_code == 200
+    messages = client.get(f"/api/conversations/{conversation_id}/messages").json()
+    assert [message["role"] for message in messages] == ["user", "assistant"]
+    assert messages[1]["content"] == "Vanakkam"
