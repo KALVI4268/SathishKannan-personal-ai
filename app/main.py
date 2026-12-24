@@ -11,13 +11,15 @@ from app import ollama
 from app.activity import ActivityLog
 from app.backup import BackupScheduler, BackupService
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import ACTIVITY_LOG_PATH, BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, MEDIA_DIR, RESEARCH_DB_PATH, RESEARCH_REPORT_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
+from app.config import ACTIVITY_LOG_PATH, BASE_DIR, BACKUP_DIR, DASHBOARD_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, IMAGE_DIR, MEDIA_DIR, RESEARCH_DB_PATH, RESEARCH_REPORT_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
 from app.coding import CodingService
 from app.database import Database
 from app.documents import MAX_FILE_BYTES, DocumentService
+from app.dashboard import DashboardService
 from app.evaluation import EvaluationService
 from app.hardware import detect_hardware
 from app.git_service import GitService
+from app.imagegen import ImageService
 from app.improvement import ImprovementLoopRunner, ImprovementLoopService
 from app.media import MediaService
 from app.planner import TaskPlanner
@@ -38,6 +40,7 @@ from app.schemas import (
     GitBranchRequest,
     GitCommitRequest,
     ExcelRequest,
+    ImageGenerateRequest,
     KnowledgeCreate,
     KnowledgeUpdate,
     MemoryCreate,
@@ -114,6 +117,31 @@ def voice_summary() -> str:
 
 
 voice_command_service = VoiceCommandService(backup_service, coding_service, voice_summary)
+image_service = ImageService(IMAGE_DIR)
+
+
+def dashboard_collector() -> dict:
+    tasks = task_service.list_tasks()
+    active = sum(1 for task in tasks if task["status"] not in {"completed", "cancelled"})
+    pending = sum(1 for proposal in evaluation_service.list_proposals() if proposal["status"] == "pending")
+    runs = improvement_loop_service.list_runs(1)
+    return {
+        "hardware": detect_hardware(DATA_DIR),
+        "tasks": {"active": active, "schedules": len(task_service.list_schedules())},
+        "research": {
+            "schedules": len(research_schedule_service.list_schedules()),
+            "reports": len(research_schedule_service.list_reports()),
+        },
+        "backups": {"count": len(backup_service.list_backups())},
+        "activity": {"entries": len(activity_log.list_entries(500))},
+        "improvement": {
+            "pending_proposals": pending,
+            "accuracy_trend": runs[0]["accuracy_trend"] if runs else "no_runs",
+        },
+    }
+
+
+dashboard_service = DashboardService(DASHBOARD_DIR, dashboard_collector)
 
 MINIMUM_RAM_GB = {
     "smollm2:360m": 4,
@@ -750,6 +778,35 @@ async def media_analyze(payload: MediaAnalyzeRequest) -> dict:
         raise media_error(error)
 
 
+@app.post("/api/media/image/generate", status_code=201)
+async def generate_image(payload: ImageGenerateRequest) -> dict:
+    try:
+        if payload.provider == "local":
+            name = image_service.generate_local(payload.prompt.strip(), payload.style, payload.width, payload.height)
+        else:
+            settings = settings_store.load()
+            name = await image_service.generate_external(
+                payload.prompt.strip(), payload.width, payload.height, settings.image_external_enabled, payload.confirm
+            )
+        return {"name": name, "path": f"images/{name}", "provider": payload.provider}
+    except Exception as error:
+        raise media_error(error)
+
+
+@app.get("/api/media/images")
+def list_generated_images() -> list[dict]:
+    return image_service.list_images()
+
+
+@app.get("/api/media/images/{name}")
+def get_generated_image(name: str) -> FileResponse:
+    try:
+        path = image_service.read_image(name)
+    except Exception as error:
+        raise media_error(error)
+    return FileResponse(path, media_type="image/png")
+
+
 def evaluation_error(error: Exception) -> HTTPException:
     status_code = 404 if isinstance(error, FileNotFoundError) else 400
     return HTTPException(status_code=status_code, detail=str(error))
@@ -875,6 +932,32 @@ def voice_command(payload: VoiceCommandRequest) -> dict:
         return voice_command_service.execute(payload.text, payload.confirm)
     except Exception as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/api/dashboard")
+async def dashboard_live() -> dict:
+    connected = await ollama.ping(ollama.get_base_url())
+    return dashboard_service.live(connected)
+
+
+@app.post("/api/dashboard/snapshot", status_code=201)
+async def dashboard_snapshot() -> dict:
+    connected = await ollama.ping(ollama.get_base_url())
+    return dashboard_service.save_snapshot(connected)
+
+
+@app.get("/api/dashboard/snapshots")
+def dashboard_snapshots() -> list[dict]:
+    return dashboard_service.list_snapshots()
+
+
+@app.get("/api/dashboard/snapshots/{name}")
+def dashboard_snapshot_file(name: str) -> PlainTextResponse:
+    try:
+        content = dashboard_service.read_snapshot(name)
+    except Exception as error:
+        raise backup_error(error)
+    return PlainTextResponse(content, media_type="text/markdown; charset=utf-8")
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:

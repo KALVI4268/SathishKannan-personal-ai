@@ -25,6 +25,7 @@ const viewDetails = {
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
+  dashboard: ["Dashboard", "Live local status and automatic snapshots"],
 };
 
 function makeElement(tag, className, text) {
@@ -1295,6 +1296,58 @@ async function recordVoiceCommand() {
   }
 }
 
+async function generateImage() {
+  const provider = byId("image-provider").value;
+  const payload = {
+    prompt: byId("image-prompt").value.trim(),
+    style: byId("image-style").value,
+    provider,
+    confirm: false,
+  };
+  if (!payload.prompt) {
+    setStatus("media-status", "Enter an image prompt first.", true);
+    return;
+  }
+  if (provider === "external") {
+    if (!window.confirm("The prompt will be sent to an external image service. Allow this?")) return;
+    payload.confirm = true;
+  }
+  try {
+    setStatus("media-status", "Generating image...");
+    const response = await request("/api/media/image/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json();
+    setStatus("media-status", `Image saved: ${result.path}`);
+    await loadImages();
+  } catch (error) {
+    setStatus("media-status", error.message, true);
+  }
+}
+
+async function loadImages() {
+  try {
+    const response = await request("/api/media/images");
+    const images = await response.json();
+    const container = byId("image-list");
+    container.replaceChildren();
+    for (const image of images) {
+      const card = makeElement("div", "card");
+      const element = makeElement("img", "", "");
+      element.src = `/api/media/images/${image.name}`;
+      element.alt = image.name;
+      element.style.maxWidth = "240px";
+      card.append(element, makeElement("p", "", image.name));
+      container.append(card);
+    }
+    if (!images.length) container.append(makeElement("p", "", "No generated images yet."));
+  } catch (error) {
+    setStatus("media-status", error.message, true);
+  }
+}
+
 async function mediaAction(action) {
   if (["tts", "analyze"].includes(action) && !window.confirm("Approve this media action?")) return;
   const path = byId("media-path").value.trim();
@@ -1445,6 +1498,82 @@ async function improvementLoopAction(action) {
     await loadImprovementStatus();
   } catch (error) {
     setStatus("evaluation-status", error.message, true);
+  }
+}
+
+function dashboardCard(title, lines) {
+  const card = makeElement("div", "card");
+  card.append(makeElement("h4", "", title));
+  for (const line of lines) card.append(makeElement("p", "", line));
+  return card;
+}
+
+async function loadDashboard() {
+  try {
+    const [liveResponse, snapshotsResponse] = await Promise.all([
+      request("/api/dashboard"),
+      request("/api/dashboard/snapshots"),
+    ]);
+    const data = await liveResponse.json();
+    const snapshots = await snapshotsResponse.json();
+    const container = byId("dashboard-cards");
+    container.replaceChildren();
+    container.append(dashboardCard("System", [
+      `Status: ${data.system.status}`,
+      `Ollama connected: ${data.system.ollama_connected}`,
+      `Generated at: ${data.generated_at}`,
+    ]));
+    container.append(dashboardCard("Hardware", [
+      `RAM: ${data.hardware.ram_total_gb} GB total, ${data.hardware.ram_available_gb} GB available`,
+      `Recommended model: ${data.hardware.recommended_model}`,
+      `Context length: ${data.hardware.recommended_context_length}`,
+    ]));
+    container.append(dashboardCard("Tasks and research", [
+      `Active tasks: ${data.tasks.active}`,
+      `Command schedules: ${data.tasks.schedules}`,
+      `Scheduled research: ${data.research.schedules}`,
+      `Saved reports: ${data.research.reports}`,
+    ]));
+    container.append(dashboardCard("Backups and activity", [
+      `Available backups: ${data.backups.count}`,
+      `Recent activity entries: ${data.activity.entries}`,
+    ]));
+    container.append(dashboardCard("Improvement", [
+      `Pending proposals: ${data.improvement.pending_proposals}`,
+      `Accuracy trend: ${data.improvement.accuracy_trend}`,
+    ]));
+    const snapshotContainer = byId("dashboard-snapshot-list");
+    snapshotContainer.replaceChildren();
+    for (const snapshot of snapshots) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", snapshot.name));
+      const view = makeElement("button", "secondary", "View snapshot");
+      view.addEventListener("click", async () => {
+        try {
+          const response = await request(`/api/dashboard/snapshots/${snapshot.name}`);
+          byId("dashboard-result").textContent = await response.text();
+        } catch (error) {
+          setStatus("dashboard-status", error.message, true);
+        }
+      });
+      card.append(view);
+      snapshotContainer.append(card);
+    }
+    if (!snapshots.length) snapshotContainer.append(makeElement("p", "", "No snapshots saved yet."));
+    setStatus("dashboard-status", "Dashboard updated.");
+  } catch (error) {
+    setStatus("dashboard-status", error.message, true);
+  }
+}
+
+async function saveDashboardSnapshot() {
+  try {
+    const response = await request("/api/dashboard/snapshot", { method: "POST" });
+    const result = await response.json();
+    setStatus("dashboard-status", `Snapshot saved: ${result.name}`);
+    await loadDashboard();
+  } catch (error) {
+    setStatus("dashboard-status", error.message, true);
   }
 }
 
@@ -1637,6 +1766,10 @@ function bindEvents() {
   byId("media-analyze").addEventListener("click", () => mediaAction("analyze"));
   byId("voice-command-run").addEventListener("click", runVoiceCommand);
   byId("voice-command-record").addEventListener("click", recordVoiceCommand);
+  byId("image-generate").addEventListener("click", generateImage);
+  byId("images-refresh").addEventListener("click", loadImages);
+  byId("dashboard-snapshot").addEventListener("click", saveDashboardSnapshot);
+  byId("dashboard-refresh").addEventListener("click", loadDashboard);
   byId("evaluation-run").addEventListener("click", runEvaluation);
   byId("proposal-create").addEventListener("click", createProposal);
   byId("evaluation-resources").addEventListener("click", checkEvaluationResources);
@@ -1667,7 +1800,12 @@ async function init() {
     loadProposals(),
     loadImprovementStatus(),
     loadBackups(),
+    loadImages(),
+    loadDashboard(),
   ]);
+  setInterval(() => {
+    if (byId("view-dashboard").classList.contains("active")) loadDashboard();
+  }, 30000);
 }
 
 init();
