@@ -30,7 +30,7 @@ class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(default_factory=list, max_length=50)
     message: str | None = Field(default=None, max_length=8000)
     conversation_id: int | None = Field(default=None, gt=0)
-    use_rag: bool = False
+    use_rag: bool | None = None
     model: str | None = Field(default=None, max_length=200)
     mode: Mode | None = None
     context_length: int | None = Field(default=None, ge=1024, le=4096)

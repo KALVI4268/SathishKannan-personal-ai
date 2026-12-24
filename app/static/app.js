@@ -328,28 +328,10 @@ function renderModels() {
 
 function populateModelSelects() {
   const data = state.modelsData;
-  const chatSelect = byId("model-select");
   const defaultSelect = byId("settings-default-model");
-  chatSelect.replaceChildren();
   defaultSelect.replaceChildren();
   if (!data) return;
   const installed = data.installed || [];
-  if (!installed.length) {
-    const option = makeElement("option", "", "Install a model first");
-    option.value = "";
-    chatSelect.append(option);
-    chatSelect.disabled = true;
-  } else {
-    chatSelect.disabled = false;
-    for (const model of installed) {
-      const name = model.name || model.model;
-      const option = makeElement("option", "", name);
-      option.value = name;
-      chatSelect.append(option);
-    }
-    const preferred = state.settings?.default_model;
-    if (installedNames().has(preferred)) chatSelect.value = preferred;
-  }
   const options = new Map();
   for (const model of data.catalog || []) options.set(model.id, model.name);
   for (const model of installed) {
@@ -390,15 +372,12 @@ async function loadSettings() {
   byId("settings-ai-name").value = state.settings.ai_name;
   byId("settings-owner-name").value = state.settings.owner_name;
   byId("settings-language").value = state.settings.language;
-  const voiceLanguages = { tamil: "ta-IN", english: "en-IN", hindi: "hi-IN", auto: "ta-IN" };
-  byId("voice-lang").value = voiceLanguages[state.settings.language] || "ta-IN";
   byId("settings-context-length").value = String(state.settings.context_length);
   byId("settings-mode").value = state.settings.mode;
   byId("settings-response-length").value = state.settings.response_length;
   byId("settings-personality").value = state.settings.personality;
   byId("settings-system-instructions").value = state.settings.system_instructions;
   byId("settings-image-external").checked = Boolean(state.settings.image_external_enabled);
-  byId("mode-select").value = state.settings.mode;
   byId("brand-name").textContent = state.settings.ai_name;
   document.title = `${state.settings.ai_name} - Private local AI`;
 }
@@ -545,11 +524,6 @@ async function sendMessage() {
     await runChatCommand(command);
     return;
   }
-  const model = byId("model-select").value;
-  if (!model) {
-    setStatus("chat-status", "Install a model from the Models page first.", true);
-    return;
-  }
   state.streaming = true;
   byId("send-button").disabled = true;
   byId("stop-button").hidden = false;
@@ -572,10 +546,6 @@ async function sendMessage() {
       body: JSON.stringify({
         conversation_id: state.currentConversationId,
         message: content,
-        use_rag: byId("use-rag").checked,
-        model,
-        mode: byId("mode-select").value,
-        context_length: Number(state.settings?.context_length || 2048),
       }),
       signal: state.abortController.signal,
     });
@@ -1989,7 +1959,7 @@ async function saveSettings(event) {
   }
 }
 
-const voiceState = { recognition: null, listening: false };
+const voiceState = { recognition: null, listening: false, session: null };
 
 function setVoiceListening(listening) {
   voiceState.listening = listening;
@@ -1999,6 +1969,73 @@ function setVoiceListening(listening) {
   const label = listening ? "Stop voice typing" : "Start voice typing";
   button.setAttribute("aria-label", label);
   button.title = label;
+}
+
+function detectSpeechLanguage(text) {
+  const tamil = (text.match(/[\u0B80-\u0BFF]/g) || []).length;
+  const hindi = (text.match(/[\u0900-\u097F]/g) || []).length;
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+  if (tamil + hindi + latin < 8) return null;
+  if (tamil >= hindi && tamil >= latin) return "ta-IN";
+  if (hindi >= latin) return "hi-IN";
+  return "en-IN";
+}
+
+function initialVoiceLanguage() {
+  const mapping = { tamil: "ta-IN", english: "en-IN", hindi: "hi-IN" };
+  return mapping[state.settings?.language] || "ta-IN";
+}
+
+function startVoiceSession(session, lang) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = new SpeechRecognition();
+  voiceState.recognition = recognition;
+  recognition.lang = lang;
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.onstart = () => {
+    setVoiceListening(true);
+    setStatus("chat-status", "Listening... speak now (language auto-detects). Your browser's speech service may process the audio.");
+  };
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      const transcript = event.results[index][0].transcript;
+      if (event.results[index].isFinal) session.finalText += transcript;
+      else interim += transcript;
+    }
+    byId("message-input").value = (session.finalText || interim).trim();
+    if (!session.restarted && interim) {
+      const detected = detectSpeechLanguage(interim);
+      if (detected && detected !== lang) {
+        session.restarted = true;
+        session.nextLang = detected;
+        recognition.stop();
+      }
+    }
+  };
+  recognition.onerror = (event) => {
+    setVoiceListening(false);
+    setStatus("chat-status", `Voice error: ${event.error}. Check microphone permission and try again.`, true);
+  };
+  recognition.onend = () => {
+    if (session.nextLang) {
+      startVoiceSession(session, session.nextLang);
+      return;
+    }
+    setVoiceListening(false);
+    if (session.finalText) {
+      const input = byId("message-input");
+      input.value = session.finalText.trim();
+      setStatus("chat-status", "Speech converted to text. Press Enter to send, or edit first.");
+      input.focus();
+    }
+  };
+  try {
+    recognition.start();
+  } catch (error) {
+    setStatus("chat-status", error.message, true);
+  }
 }
 
 function initVoiceInput() {
@@ -2016,47 +2053,13 @@ function initVoiceInput() {
   }
   button.addEventListener("click", () => {
     if (voiceState.listening) {
+      if (voiceState.session) voiceState.session.nextLang = null;
       voiceState.recognition?.stop();
       return;
     }
-    const recognition = new SpeechRecognition();
-    voiceState.recognition = recognition;
-    recognition.lang = byId("voice-lang").value;
-    recognition.interimResults = true;
-    recognition.continuous = false;
-    let finalText = "";
-    recognition.onstart = () => {
-      setVoiceListening(true);
-      const language = byId("voice-lang").selectedOptions[0].textContent;
-      setStatus("chat-status", `Listening in ${language}... speak now. Your browser's speech service may process the audio.`);
-    };
-    recognition.onresult = (event) => {
-      let interim = "";
-      for (let index = event.resultIndex; index < event.results.length; index += 1) {
-        const transcript = event.results[index][0].transcript;
-        if (event.results[index].isFinal) finalText += transcript;
-        else interim += transcript;
-      }
-      byId("message-input").value = (finalText || interim).trim();
-    };
-    recognition.onerror = (event) => {
-      setVoiceListening(false);
-      setStatus("chat-status", `Voice error: ${event.error}. Check microphone permission and try again.`, true);
-    };
-    recognition.onend = () => {
-      setVoiceListening(false);
-      if (finalText) {
-        const input = byId("message-input");
-        input.value = finalText.trim();
-        setStatus("chat-status", "Speech converted to text. Press Enter to send, or edit first.");
-        input.focus();
-      }
-    };
-    try {
-      recognition.start();
-    } catch (error) {
-      setStatus("chat-status", error.message, true);
-    }
+    const session = { finalText: "", restarted: false, nextLang: null };
+    voiceState.session = session;
+    startVoiceSession(session, initialVoiceLanguage());
   });
 }
 
