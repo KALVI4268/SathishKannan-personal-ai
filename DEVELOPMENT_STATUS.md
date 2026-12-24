@@ -43,10 +43,17 @@
 - Approved command allowlist for tests, compilation, and read-only Git operations.
 - Coding interface panel with load, preview, write, delete, and command controls.
 
+### Phase 5: tasks and automation
+
+- Persistent tasks with pending, running, paused, completed, failed, retry, cancel, and resume controls.
+- Owner approval required for every task step.
+- Persistent checkpoints and activity logs.
+- Owner-approved schedules with visible status and start/stop/run-due controls.
+- Tasks and Automation interface panel.
+
 ## Pending phases
 
-- Phase 5: intelligent tasks, checkpoints, and automation.
-- Phase 5: intelligent tasks, checkpoints, and automation.
+- Phase 6: web research, source verification, and citations.
 - Phase 6: web research, source verification, and citations.
 - Phase 7: excluded by owner; Kalvi Natham integration will be handled separately.
 - Phase 8: optional voice, vision, and multilingual enhancements.
@@ -63,13 +70,13 @@
 
 ## Test results
 
-- `python -m pytest -q`: **34 passed, 1 warning in 1.11s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **38 passed, 1 warning in 1.62s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall` and JavaScript `node --check`: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
 
 ## Next steps
 
-1. Implement and test Phase 5 tasks, checkpoints, and automation.
-2. On the owner's Windows computer, verify Phases 1 through 4 with approved software and model downloads.
+1. Implement and test Phase 6 web research and citations.
+2. On the owner's Windows computer, verify Phases 1 through 5 with approved software and model downloads.
 3. Continue through the remaining approved phases without Kalvi Natham integration.

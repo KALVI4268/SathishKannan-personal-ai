@@ -47,6 +47,10 @@ Place files in `data/documents` and open **Files**. Use a relative path such as 
 
 Open **Coding** and enter a restricted source path. Use **Preview diff** before writing. Writes and deletes require confirmation and create backups under `data/backups`. Only approved test, compile, and read-only Git commands can run; tests may execute project code, so review them first.
 
+## Tasks and automation
+
+Open **Tasks** to create a plan. Each step requires your approval and saves a checkpoint. Pause, resume, retry, or cancel anytime. Schedules only run commands you explicitly approved; the laptop and application must be running for scheduled work.
+
 ## Settings
 
 Settings are saved in `data/settings.json`.

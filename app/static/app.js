@@ -17,6 +17,7 @@ const viewDetails = {
   knowledge: ["Knowledge", "Local knowledge base and RAG retrieval"],
   files: ["Files", "Local document processing and batch jobs"],
   coding: ["Coding", "Restricted workspace, diffs, backups, and approved commands"],
+  tasks: ["Tasks", "Approved task steps, checkpoints, and schedules"],
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
@@ -780,6 +781,127 @@ async function workspaceCommand() {
   }
 }
 
+async function loadTaskDashboard() {
+  try {
+    const [tasksResponse, schedulesResponse, logsResponse] = await Promise.all([
+      request("/api/tasks"),
+      request("/api/schedules"),
+      request("/api/task-logs"),
+    ]);
+    const tasks = await tasksResponse.json();
+    const schedules = await schedulesResponse.json();
+    const logs = await logsResponse.json();
+    const taskContainer = byId("task-list");
+    taskContainer.replaceChildren();
+    for (const task of tasks) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", task.title));
+      card.append(makeElement("p", "", `${task.status} · step ${task.current_step + 1}/${task.steps.length}`));
+      if (task.error) card.append(makeElement("p", "", task.error));
+      const actions = makeElement("div", "card-actions");
+      const run = makeElement("button", "primary", "Run next");
+      run.addEventListener("click", async () => {
+        if (!window.confirm("Approve the next task step?")) return;
+        try {
+          await request(`/api/tasks/${task.id}/run`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ confirm: true }),
+          });
+          await loadTaskDashboard();
+        } catch (error) {
+          setStatus("task-status", error.message, true);
+        }
+      });
+      actions.append(run);
+      for (const [action, label] of [["pause", "Pause"], ["resume", "Resume"], ["retry", "Retry"], ["cancel", "Cancel"]]) {
+        const button = makeElement("button", action === "cancel" ? "danger" : "secondary", label);
+        button.addEventListener("click", async () => {
+          try {
+            await request(`/api/tasks/${task.id}/${action}`, { method: "POST" });
+            await loadTaskDashboard();
+          } catch (error) {
+            setStatus("task-status", error.message, true);
+          }
+        });
+        actions.append(button);
+      }
+      card.append(actions);
+      taskContainer.append(card);
+    }
+    const scheduleContainer = byId("schedule-list");
+    scheduleContainer.replaceChildren();
+    for (const schedule of schedules) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", schedule.name));
+      card.append(makeElement("p", "", `${schedule.command} · every ${schedule.interval_seconds}s`));
+      const remove = makeElement("button", "danger", "Delete");
+      remove.addEventListener("click", async () => {
+        await request(`/api/schedules/${schedule.id}`, { method: "DELETE" });
+        await loadTaskDashboard();
+      });
+      card.append(remove);
+      scheduleContainer.append(card);
+    }
+    byId("task-logs").textContent = JSON.stringify(logs, null, 2);
+    setStatus("task-status", `${tasks.length} task(s), ${schedules.length} schedule(s).`);
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
+async function createTask(event) {
+  event.preventDefault();
+  try {
+    const steps = JSON.parse(byId("task-steps").value);
+    await request("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: byId("task-title").value.trim(), steps }),
+    });
+    byId("task-form").reset();
+    await loadTaskDashboard();
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
+async function createSchedule(event) {
+  event.preventDefault();
+  const autoApproved = byId("schedule-auto").checked;
+  if (autoApproved && !window.confirm("Allow this command to run automatically on a schedule?")) return;
+  try {
+    await request("/api/schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: byId("schedule-name").value.trim(),
+        command: byId("schedule-command").value.trim(),
+        interval_seconds: Number(byId("schedule-interval").value),
+        auto_approved: autoApproved,
+        confirm: autoApproved,
+      }),
+    });
+    byId("schedule-form").reset();
+    await loadTaskDashboard();
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
+async function automationAction(action) {
+  try {
+    if (action === "run-due") {
+      showWorkspaceResult(await (await request("/api/automation/run-due", { method: "POST" })).json());
+    } else {
+      await request(`/api/automation/${action}`, { method: "POST" });
+    }
+    await loadTaskDashboard();
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
 async function pullModel(model) {
   if (!window.confirm(`Download ${model}? This uses internet and disk space. Continue only if you approve.`)) return;
   setStatus("model-status", `Downloading ${model}...`);
@@ -888,6 +1010,12 @@ function bindEvents() {
   byId("workspace-write").addEventListener("click", workspaceWrite);
   byId("workspace-delete").addEventListener("click", workspaceDelete);
   byId("workspace-run").addEventListener("click", workspaceCommand);
+  byId("task-refresh").addEventListener("click", loadTaskDashboard);
+  byId("task-form").addEventListener("submit", createTask);
+  byId("schedule-form").addEventListener("submit", createSchedule);
+  byId("automation-due").addEventListener("click", () => automationAction("run-due"));
+  byId("automation-start").addEventListener("click", () => automationAction("start"));
+  byId("automation-stop").addEventListener("click", () => automationAction("stop"));
 }
 
 async function init() {
@@ -905,6 +1033,7 @@ async function init() {
     loadConversations(),
     loadMemories(),
     loadKnowledge(),
+    loadTaskDashboard(),
   ]);
 }
 

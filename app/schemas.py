@@ -133,3 +133,20 @@ class WorkspaceDeleteRequest(BaseModel):
 class WorkspaceCommandRequest(BaseModel):
     command: str = Field(min_length=1, max_length=500)
     confirm: bool = False
+
+
+class TaskCreateRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    steps: list[dict] = Field(min_length=1, max_length=50)
+
+
+class TaskRunRequest(BaseModel):
+    confirm: bool = False
+
+
+class ScheduleCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    command: str = Field(min_length=1, max_length=500)
+    interval_seconds: int = Field(default=3600, ge=30, le=86400)
+    auto_approved: bool = False
+    confirm: bool = False

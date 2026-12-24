@@ -8,6 +8,7 @@ from app.config import SettingsStore
 from app.database import Database
 from app.documents import DocumentService
 from app.coding import CodingService
+from app.tasks import AutomationService, TaskService
 
 
 @pytest.fixture
@@ -18,7 +19,11 @@ def client(tmp_path, monkeypatch):
     workspace = tmp_path / "workspace"
     (workspace / "app").mkdir(parents=True)
     (workspace / "app" / "file.py").write_text("print('old')\n", encoding="utf-8")
-    monkeypatch.setattr(main, "coding_service", CodingService(workspace, tmp_path / "backups"))
+    coding_service = CodingService(workspace, tmp_path / "backups")
+    monkeypatch.setattr(main, "coding_service", coding_service)
+    task_service = TaskService(tmp_path / "tasks.db", coding_service)
+    monkeypatch.setattr(main, "task_service", task_service)
+    monkeypatch.setattr(main, "automation_service", AutomationService(task_service))
     monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
     with TestClient(main.app) as test_client:
         yield test_client
@@ -206,3 +211,26 @@ def test_workspace_api(client):
     command = client.post("/api/workspace/command", json={"command": "python -m compileall -q app", "confirm": True})
     assert command.status_code == 200
     assert command.json()["exit_code"] == 0
+
+
+def test_task_and_schedule_api(client):
+    created = client.post(
+        "/api/tasks",
+        json={"title": "Manual task", "steps": [{"action": "manual", "description": "Review"}]},
+    )
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+    assert client.post(f"/api/tasks/{task_id}/run", json={"confirm": False}).status_code == 400
+    completed = client.post(f"/api/tasks/{task_id}/run", json={"confirm": True})
+    assert completed.json()["status"] == "completed"
+    assert len(client.get(f"/api/tasks/{task_id}/checkpoints").json()) == 1
+    assert client.post(f"/api/tasks/{task_id}/pause").json()["status"] == "paused"
+    assert client.post(f"/api/tasks/{task_id}/resume").json()["status"] == "pending"
+    assert client.post(f"/api/tasks/{task_id}/cancel").json()["status"] == "cancelled"
+    schedule = client.post(
+        "/api/schedules",
+        json={"name": "Compile", "command": "python -m compileall -q app", "interval_seconds": 30},
+    )
+    assert schedule.status_code == 201
+    assert client.get("/api/schedules").json()[0]["name"] == "Compile"
+    assert client.delete(f"/api/schedules/{schedule.json()['id']}").status_code == 200

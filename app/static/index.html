@@ -24,6 +24,7 @@
         <button data-view="knowledge">Knowledge</button>
         <button data-view="files">Files</button>
         <button data-view="coding">Coding</button>
+        <button data-view="tasks">Tasks</button>
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
@@ -205,6 +206,37 @@
         </div>
         <div id="workspace-status" class="status-line"></div>
         <pre id="workspace-result" class="document-result"></pre>
+      </section>
+      <section id="view-tasks" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Tasks and automation</h2>
+            <p>Every step requires approval. Schedules only run pre-approved commands.</p>
+          </div>
+          <button id="task-refresh" class="secondary">Refresh</button>
+        </div>
+        <form id="task-form" class="settings-form">
+          <label class="full-field">Task title <input id="task-title" required></label>
+          <label class="full-field">Steps JSON <textarea id="task-steps" rows="4">[{"action":"manual","description":"Review"}]</textarea></label>
+          <div class="form-actions full-field"><button type="submit" class="primary">Create task</button><span id="task-status" class="status-line"></span></div>
+        </form>
+        <div id="task-list" class="card-list"></div>
+        <h3>Schedules</h3>
+        <form id="schedule-form" class="settings-form">
+          <label>Name <input id="schedule-name" required></label>
+          <label>Command <input id="schedule-command" placeholder="python -m pytest -q" required></label>
+          <label>Interval seconds <input id="schedule-interval" type="number" value="3600" min="30"></label>
+          <label class="checkbox-label"><input id="schedule-auto" type="checkbox"> Auto-approved</label>
+          <div class="form-actions full-field"><button type="submit" class="primary">Create schedule</button></div>
+        </form>
+        <div class="form-actions">
+          <button id="automation-due" class="secondary">Run due schedules</button>
+          <button id="automation-start" class="secondary">Start scheduler</button>
+          <button id="automation-stop" class="secondary">Stop scheduler</button>
+        </div>
+        <div id="schedule-list" class="card-list"></div>
+        <h3>Logs</h3>
+        <pre id="task-logs" class="document-result"></pre>
       </section>
       <section id="view-settings" class="view">
         <div class="panel-header">

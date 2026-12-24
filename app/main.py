@@ -1,4 +1,5 @@
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
@@ -8,11 +9,12 @@ from fastapi.staticfiles import StaticFiles
 
 from app import ollama
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, SETTINGS_PATH, SettingsStore
+from app.config import BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
 from app.coding import CodingService
 from app.database import Database
 from app.documents import DocumentService
 from app.hardware import detect_hardware
+from app.tasks import AutomationService, TaskService
 from app.schemas import (
     AppSettings,
     ChatRequest,
@@ -28,6 +30,9 @@ from app.schemas import (
     MemoryCreate,
     MemoryUpdate,
     ModelAction,
+    ScheduleCreateRequest,
+    TaskCreateRequest,
+    TaskRunRequest,
     WorkspaceCommandRequest,
     WorkspaceDeleteRequest,
     WorkspacePreviewRequest,
@@ -35,11 +40,20 @@ from app.schemas import (
     WorkspaceWriteRequest,
 )
 
-app = FastAPI(title="Sathish AI", version="0.4.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    automation_service.start()
+    yield
+    automation_service.stop()
+
+
+app = FastAPI(title="Sathish AI", version="0.5.0", lifespan=lifespan)
 settings_store = SettingsStore(SETTINGS_PATH)
 database = Database(DB_PATH)
 document_service = DocumentService(DOCUMENT_DIR)
 coding_service = CodingService(BASE_DIR, BACKUP_DIR)
+task_service = TaskService(TASK_DB_PATH, coding_service)
+automation_service = AutomationService(task_service)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MINIMUM_RAM_GB = {
@@ -337,6 +351,120 @@ def workspace_command(payload: WorkspaceCommandRequest) -> dict:
         return coding_service.run_command(payload.command, payload.confirm)
     except Exception as error:
         raise coding_error(error)
+
+
+def task_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.post("/api/tasks", status_code=201)
+def create_task(payload: TaskCreateRequest) -> dict:
+    return task_service.create_task(payload.title.strip(), payload.steps)
+
+
+@app.get("/api/tasks")
+def list_tasks() -> list[dict]:
+    return task_service.list_tasks()
+
+
+@app.get("/api/tasks/{task_id}")
+def get_task(task_id: int) -> dict:
+    task = task_service.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task
+
+
+@app.post("/api/tasks/{task_id}/run")
+def run_task(task_id: int, payload: TaskRunRequest) -> dict:
+    try:
+        return task_service.run_next(task_id, payload.confirm)
+    except Exception as error:
+        raise task_error(error)
+
+
+@app.post("/api/tasks/{task_id}/pause")
+def pause_task(task_id: int) -> dict:
+    if not task_service.get_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task_service.pause_task(task_id)
+
+
+@app.post("/api/tasks/{task_id}/resume")
+def resume_task(task_id: int) -> dict:
+    if not task_service.get_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task_service.resume_task(task_id)
+
+
+@app.post("/api/tasks/{task_id}/retry")
+def retry_task(task_id: int) -> dict:
+    if not task_service.get_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task_service.retry_task(task_id)
+
+
+@app.post("/api/tasks/{task_id}/cancel")
+def cancel_task(task_id: int) -> dict:
+    if not task_service.get_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task_service.cancel_task(task_id)
+
+
+@app.get("/api/tasks/{task_id}/checkpoints")
+def get_task_checkpoints(task_id: int) -> list[dict]:
+    if not task_service.get_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task_service.get_checkpoints(task_id)
+
+
+@app.get("/api/task-logs")
+def get_task_logs() -> list[dict]:
+    return task_service.get_logs()
+
+
+@app.post("/api/schedules", status_code=201)
+def create_schedule(payload: ScheduleCreateRequest) -> dict:
+    try:
+        return task_service.create_schedule(
+            payload.name.strip(),
+            payload.command.strip(),
+            payload.interval_seconds,
+            payload.auto_approved,
+            payload.confirm,
+        )
+    except Exception as error:
+        raise task_error(error)
+
+
+@app.get("/api/schedules")
+def list_schedules() -> list[dict]:
+    return task_service.list_schedules()
+
+
+@app.delete("/api/schedules/{schedule_id}")
+def delete_schedule(schedule_id: int) -> dict:
+    if not task_service.delete_schedule(schedule_id):
+        raise HTTPException(status_code=404, detail="Schedule not found.")
+    return {"status": "deleted", "id": schedule_id}
+
+
+@app.post("/api/automation/run-due")
+def run_due_automation() -> list[dict]:
+    return task_service.run_due()
+
+
+@app.post("/api/automation/start")
+def start_automation_now() -> dict:
+    automation_service.start()
+    return {"status": "running"}
+
+
+@app.post("/api/automation/stop")
+def stop_automation_now() -> dict:
+    automation_service.stop()
+    return {"status": "stopped"}
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:

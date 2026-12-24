@@ -1,6 +1,6 @@
 # SathishKannan Personal AI
 
-A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 through 4 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, lightweight RAG retrieval, restricted document processing, and a confirmed coding workspace.
+A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 through 5 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, lightweight RAG retrieval, restricted document processing, a confirmed coding workspace, and approved task automation.
 
 ## Architecture
 
@@ -58,6 +58,7 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 - **Knowledge:** add, edit, search, and delete local knowledge items.
 - **Files:** process documents, run restricted batch jobs, search files, summarize text, and parse questions.
 - **Coding:** list and read source files, preview diffs, write or delete with backups, and run approved commands.
+- **Tasks:** create approved task plans, run steps with checkpoints, resume or cancel tasks, and manage owner-approved schedules.
 - **Models:** review installed models and the hardware-aware catalog. Download and delete actions require confirmation.
 - **Settings:** customize the AI name, owner name, language, default model, context length, mode, response length, personality, and system instructions.
 - **Hardware:** inspect detected RAM, CPU, GPU, disk, and recommendations.
@@ -79,6 +80,7 @@ app/
   database.py          SQLite conversations, memories, and knowledge
   documents.py         Restricted document processing and Excel output
   coding.py            Confirmed workspace file and command operations
+  tasks.py             Persistent tasks, checkpoints, and schedules
   search.py            Unicode-aware lightweight retrieval
   hardware.py          RAM, CPU, GPU, and disk detection
   ollama.py            Ollama API client and streaming
@@ -119,7 +121,7 @@ Back up the `data/` folder to preserve settings, conversations, memories, and kn
 
 ## Security and licenses
 
-See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Document access is restricted to `data/documents`; coding access is restricted to source paths with backups and command approval. Web research remains disabled until its phase. Model output must always be treated as untrusted text.
+See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Document access is restricted to `data/documents`; coding access is restricted to source paths with backups and command approval. Task steps and schedules require owner approval. Web research remains disabled until its phase. Model output must always be treated as untrusted text.
 
 ## Current limitations
 
