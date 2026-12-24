@@ -189,6 +189,11 @@ class MediaAnalyzeRequest(BaseModel):
     confirm: bool = False
 
 
+class VoiceCommandRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    confirm: bool = False
+
+
 class EvaluationRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     examples: list[dict] = Field(min_length=1, max_length=1000)

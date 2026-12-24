@@ -23,6 +23,7 @@ from app.planner import TaskPlanner
 from app.research import ResearchService
 from app.research_schedule import ResearchScheduleRunner, ResearchScheduleService
 from app.tasks import AutomationService, TaskService
+from app.voice import VoiceCommandService
 from app.schemas import (
     AppSettings,
     BackupRestoreRequest,
@@ -54,6 +55,7 @@ from app.schemas import (
     TaskCreateRequest,
     TaskPlanRequest,
     TaskRunRequest,
+    VoiceCommandRequest,
     WorkspaceCommandRequest,
     WorkspaceDeleteRequest,
     WorkspacePreviewRequest,
@@ -91,6 +93,23 @@ backup_service = BackupService(DATA_DIR, BACKUP_DIR)
 backup_scheduler = BackupScheduler(backup_service)
 activity_log = ActivityLog(ACTIVITY_LOG_PATH)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+MAX_VOICE_BYTES = 10 * 1024 * 1024
+
+
+def voice_summary() -> str:
+    tasks = task_service.list_tasks()
+    active = sum(1 for task in tasks if task["status"] not in {"completed", "cancelled"})
+    schedules = research_schedule_service.list_schedules()
+    reports = research_schedule_service.list_reports()
+    backups = backup_service.list_backups()
+    return (
+        f"{active} active task(s). {len(schedules)} scheduled research job(s). "
+        f"{len(reports)} saved research report(s). {len(backups)} backup(s) available."
+    )
+
+
+voice_command_service = VoiceCommandService(backup_service, coding_service, voice_summary)
 
 MINIMUM_RAM_GB = {
     "smollm2:360m": 4,
@@ -647,6 +666,25 @@ def media_stt(payload: MediaPathRequest) -> dict:
         raise media_error(error)
 
 
+@app.post("/api/media/stt-upload")
+async def media_stt_upload(file: UploadFile = File(...), model_path: str = Form(...)) -> dict:
+    if not model_path.strip():
+        raise HTTPException(status_code=400, detail="Vosk model_path is required.")
+    if not (file.filename or "").lower().endswith(".wav"):
+        raise HTTPException(status_code=400, detail="Only WAV audio recordings are supported.")
+    try:
+        content = await file.read(MAX_VOICE_BYTES + 1)
+        if len(content) > MAX_VOICE_BYTES:
+            raise ValueError("Audio exceeds the 10 MB limit.")
+        saved = media_service.save_voice_upload(content)
+        try:
+            return media_service.transcribe(saved, model_path.strip())
+        finally:
+            media_service.delete_voice_upload(saved)
+    except Exception as error:
+        raise media_error(error)
+
+
 @app.post("/api/media/ocr")
 def media_ocr(payload: MediaPathRequest) -> dict:
     try:
@@ -780,6 +818,14 @@ def restore_backup(filename: str, payload: BackupRestoreRequest) -> dict:
 @app.get("/api/activity")
 def get_activity(limit: int = 100) -> list[dict]:
     return activity_log.list_entries(max(1, min(limit, 500)))
+
+
+@app.post("/api/voice/command")
+def voice_command(payload: VoiceCommandRequest) -> dict:
+    try:
+        return voice_command_service.execute(payload.text, payload.confirm)
+    except Exception as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:

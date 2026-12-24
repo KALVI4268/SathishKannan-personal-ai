@@ -102,6 +102,14 @@
 - Manual run, owner-confirmed automatic start/stop, and loop status in the Evaluation interface panel.
 - The loop never applies code or model changes; those always require manual review.
 
+### Autonomy batch 5
+
+- Safe voice command mode with an allowlist of local actions: page navigation, theme switching, new chat, status summary, backup, and tests.
+- English and Tamil command keywords; unrecognized commands are rejected.
+- Backup and test actions always require owner confirmation; arbitrary shell commands and folder opening are never supported.
+- Browser microphone recording encoded as WAV, uploaded for local Vosk transcription, then executed as a voice command.
+- Voice command controls in the Media interface panel.
+
 ## Remaining work
 
 - Phase 7 remains excluded by owner.
@@ -120,7 +128,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **70 passed, 1 warning in 2.68s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **79 passed, 1 warning in 2.65s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
