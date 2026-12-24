@@ -11,7 +11,7 @@ from app import ollama
 from app.activity import ActivityLog
 from app.backup import BackupScheduler, BackupService
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import ACTIVITY_LOG_PATH, BASE_DIR, BACKUP_DIR, DASHBOARD_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, IMAGE_DIR, MEDIA_DIR, RESEARCH_DB_PATH, RESEARCH_REPORT_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
+from app.config import ACTIVITY_LOG_PATH, BASE_DIR, BACKUP_DIR, DASHBOARD_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, IMAGE_DIR, MATH_DIR, MEDIA_DIR, RESEARCH_DB_PATH, RESEARCH_REPORT_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
 from app.coding import CodingService
 from app.database import Database
 from app.documents import MAX_FILE_BYTES, DocumentService
@@ -21,6 +21,7 @@ from app.hardware import detect_hardware
 from app.git_service import GitService
 from app.imagegen import ImageService
 from app.improvement import ImprovementLoopRunner, ImprovementLoopService
+from app.math import MAX_MATH_IMAGE_BYTES, MathService
 from app.media import MediaService
 from app.planner import TaskPlanner
 from app.research import ResearchService
@@ -118,6 +119,7 @@ def voice_summary() -> str:
 
 voice_command_service = VoiceCommandService(backup_service, coding_service, voice_summary)
 image_service = ImageService(IMAGE_DIR)
+math_service = MathService(MATH_DIR)
 
 
 def dashboard_collector() -> dict:
@@ -805,6 +807,25 @@ def get_generated_image(name: str) -> FileResponse:
     except Exception as error:
         raise media_error(error)
     return FileResponse(path, media_type="image/png")
+
+
+@app.get("/api/math/status")
+def math_status() -> dict:
+    return math_service.status()
+
+
+@app.post("/api/math/from-image")
+async def math_from_image(file: UploadFile = File(...)) -> dict:
+    try:
+        content = await file.read(MAX_MATH_IMAGE_BYTES + 1)
+        saved = math_service.save_upload(file.filename or "math.png", content)
+        try:
+            latex = math_service.latex_from_image(saved)
+        finally:
+            math_service.delete_upload(saved)
+        return {"latex": latex}
+    except Exception as error:
+        raise media_error(error)
 
 
 def evaluation_error(error: Exception) -> HTTPException:

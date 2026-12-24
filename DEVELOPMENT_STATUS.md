@@ -124,6 +124,13 @@
 - Generated image gallery in the Media interface panel with validated file names and a 10 MB limit.
 - Autonomous dashboard panel with live local status, automatic 30 second refresh, and owner-saved Markdown snapshots under `data/dashboard`.
 
+### Math workspace and natural images
+
+- Offline KaTeX rendering (vendored under `app/static/vendor/katex`): `$...$` inline and `$$...$$` block math in chat messages, with code spans and code blocks protected.
+- Math interface panel: LaTeX editor with live preview, display mode, and copy LaTeX control.
+- Photo to LaTeX through the optional pix2tex package (`requirements-math.txt`), disabled by default and gated behind a 16 GB RAM recommendation; typing and rendering work without it.
+- Settings checkbox to enable external AI image generation for natural or photorealistic images; each generation still requires owner confirmation because prompts leave the computer.
+
 ## Remaining work
 
 - Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
@@ -144,7 +151,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **95 passed, 1 warning in 4.66s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **102 passed, 1 warning in 4.87s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
