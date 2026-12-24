@@ -8,8 +8,10 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import ollama
+from app.activity import ActivityLog
+from app.backup import BackupScheduler, BackupService
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, MEDIA_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
+from app.config import ACTIVITY_LOG_PATH, BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, MEDIA_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
 from app.coding import CodingService
 from app.database import Database
 from app.documents import MAX_FILE_BYTES, DocumentService
@@ -20,6 +22,7 @@ from app.research import ResearchService
 from app.tasks import AutomationService, TaskService
 from app.schemas import (
     AppSettings,
+    BackupRestoreRequest,
     ChatRequest,
     ConversationCreate,
     DocumentBatchRequest,
@@ -56,8 +59,10 @@ from app.schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     automation_service.start()
+    backup_scheduler.start()
     yield
     automation_service.stop()
+    backup_scheduler.stop()
 
 
 app = FastAPI(title="Sathish AI", version="0.9.0", lifespan=lifespan)
@@ -70,6 +75,9 @@ automation_service = AutomationService(task_service)
 research_service = ResearchService()
 media_service = MediaService(MEDIA_DIR)
 evaluation_service = EvaluationService(EVALUATION_DB_PATH)
+backup_service = BackupService(DATA_DIR, BACKUP_DIR)
+backup_scheduler = BackupScheduler(backup_service)
+activity_log = ActivityLog(ACTIVITY_LOG_PATH)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MINIMUM_RAM_GB = {
@@ -113,6 +121,22 @@ MODE_SETTINGS = {
 }
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.middleware("http")
+async def security_and_activity(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        activity_log.record(f"{request.method} {request.url.path}")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; connect-src 'self' http://127.0.0.1:11434; "
+        "object-src 'none'; base-uri 'none'; form-action 'self'"
+    )
+    return response
 
 
 async def ndjson_lines(items):
@@ -619,6 +643,39 @@ def list_research_logs() -> list[dict]:
 @app.get("/api/evaluation/resources")
 def evaluation_resources() -> dict:
     return evaluation_service.resource_check()
+
+
+def backup_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.get("/api/backups")
+def list_backups() -> list[dict]:
+    return backup_service.list_backups()
+
+
+@app.post("/api/backups/create", status_code=201)
+def create_backup() -> dict:
+    try:
+        return backup_service.create_backup()
+    except Exception as error:
+        raise backup_error(error)
+
+
+@app.post("/api/backups/{filename}/restore")
+def restore_backup(filename: str, payload: BackupRestoreRequest) -> dict:
+    if payload.filename != filename:
+        raise HTTPException(status_code=400, detail="Backup filename mismatch.")
+    try:
+        return backup_service.restore_backup(filename, payload.confirm)
+    except Exception as error:
+        raise backup_error(error)
+
+
+@app.get("/api/activity")
+def get_activity(limit: int = 100) -> list[dict]:
+    return activity_log.list_entries(max(1, min(limit, 500)))
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:

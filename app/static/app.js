@@ -21,6 +21,7 @@ const viewDetails = {
   research: ["Research", "Public web sources, verification, and citations"],
   media: ["Media", "Optional voice, OCR, and vision modules"],
   evaluation: ["Evaluation", "Metrics, feedback, and approval-based improvement"],
+  backups: ["Backups", "Automated backups and local activity logs"],
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
@@ -1132,6 +1133,62 @@ async function checkEvaluationResources() {
   }
 }
 
+async function loadBackups() {
+  try {
+    const [backupsResponse, activityResponse] = await Promise.all([
+      request("/api/backups"),
+      request("/api/activity"),
+    ]);
+    const backups = await backupsResponse.json();
+    const activity = await activityResponse.json();
+    const container = byId("backup-list");
+    container.replaceChildren();
+    if (!backups.length) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", "No backups yet"), makeElement("p", "", "Create a backup or wait for the daily schedule."));
+      container.append(card);
+    }
+    for (const backup of backups) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", backup.name));
+      card.append(makeElement("p", "", `${formatBytes(backup.size)} · ${new Date(backup.created_at).toLocaleString()}`));
+      const restore = makeElement("button", "secondary", "Restore");
+      restore.addEventListener("click", () => restoreBackup(backup.name));
+      card.append(restore);
+      container.append(card);
+    }
+    byId("activity-log").textContent = JSON.stringify(activity, null, 2);
+    setStatus("backup-status", `${backups.length} backup(s) and ${activity.length} activity entries.`);
+  } catch (error) {
+    setStatus("backup-status", error.message, true);
+  }
+}
+
+async function createBackup() {
+  try {
+    await request("/api/backups/create", { method: "POST" });
+    setStatus("backup-status", "Backup created locally.");
+    await loadBackups();
+  } catch (error) {
+    setStatus("backup-status", error.message, true);
+  }
+}
+
+async function restoreBackup(filename) {
+  if (!window.confirm(`Restore ${filename}? Current data will be overwritten.`)) return;
+  try {
+    await request(`/api/backups/${encodeURIComponent(filename)}/restore`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename, confirm: true }),
+    });
+    setStatus("backup-status", "Backup restored.");
+    await loadBackups();
+  } catch (error) {
+    setStatus("backup-status", error.message, true);
+  }
+}
+
 async function pullModel(model) {
   if (!window.confirm(`Download ${model}? This uses internet and disk space. Continue only if you approve.`)) return;
   setStatus("model-status", `Downloading ${model}...`);
@@ -1249,6 +1306,8 @@ function bindEvents() {
   byId("automation-stop").addEventListener("click", () => automationAction("stop"));
   byId("research-run").addEventListener("click", () => runResearch(false));
   byId("research-fetch").addEventListener("click", () => runResearch(true));
+  byId("backup-create").addEventListener("click", createBackup);
+  byId("backup-refresh").addEventListener("click", loadBackups);
   byId("media-tts").addEventListener("click", () => mediaAction("tts"));
   byId("media-stt").addEventListener("click", () => mediaAction("stt"));
   byId("media-ocr").addEventListener("click", () => mediaAction("ocr"));
@@ -1276,6 +1335,7 @@ async function init() {
     loadTaskDashboard(),
     loadMediaStatus(),
     loadProposals(),
+    loadBackups(),
   ]);
 }
 

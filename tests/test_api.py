@@ -11,6 +11,8 @@ from app.coding import CodingService
 from app.tasks import AutomationService, TaskService
 from app.media import MediaService
 from app.evaluation import EvaluationService
+from app.backup import BackupService
+from app.activity import ActivityLog
 
 
 @pytest.fixture
@@ -28,6 +30,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "automation_service", AutomationService(task_service))
     monkeypatch.setattr(main, "media_service", MediaService(tmp_path / "media"))
     monkeypatch.setattr(main, "evaluation_service", EvaluationService(tmp_path / "evaluation.db"))
+    monkeypatch.setattr(main, "backup_service", BackupService(tmp_path / "data", tmp_path / "backups"))
+    monkeypatch.setattr(main, "activity_log", ActivityLog(tmp_path / "activity.log"))
     monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
     with TestClient(main.app) as test_client:
         yield test_client
@@ -274,3 +278,19 @@ def test_document_upload_api(client):
         files={"file": ("bad.exe", b"bad", "application/octet-stream")},
     )
     assert invalid.status_code == 400
+
+
+def test_backup_security_and_activity_api(client):
+    response = client.get("/api/health")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert "Content-Security-Policy" in response.headers
+    created = client.post("/api/backups/create")
+    assert created.status_code == 201
+    backups = client.get("/api/backups").json()
+    assert len(backups) == 1
+    filename = backups[0]["name"]
+    assert client.post(f"/api/backups/{filename}/restore", json={"filename": filename, "confirm": False}).status_code == 400
+    assert client.post(f"/api/backups/{filename}/restore", json={"filename": filename, "confirm": True}).status_code == 200
+    activities = client.get("/api/activity").json()
+    assert any(item["action"].startswith("GET /api/") for item in activities)

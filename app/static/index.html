@@ -28,6 +28,7 @@
         <button data-view="research">Research</button>
         <button data-view="media">Media</button>
         <button data-view="evaluation">Evaluation</button>
+        <button data-view="backups">Backups</button>
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
@@ -302,6 +303,22 @@
         <div id="evaluation-status" class="status-line"></div>
         <pre id="evaluation-result" class="document-result"></pre>
         <div id="evaluation-proposals" class="card-list"></div>
+      </section>
+      <section id="view-backups" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Backups and activity</h2>
+            <p>Automated daily backups and local API activity logs.</p>
+          </div>
+          <div class="card-actions">
+            <button id="backup-create" class="primary">Create backup</button>
+            <button id="backup-refresh" class="secondary">Refresh</button>
+          </div>
+        </div>
+        <div id="backup-status" class="status-line"></div>
+        <div id="backup-list" class="card-list"></div>
+        <h3>Activity log</h3>
+        <pre id="activity-log" class="document-result"></pre>
       </section>
       <section id="view-settings" class="view">
         <div class="panel-header">

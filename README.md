@@ -62,6 +62,7 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 - **Research:** search and read public pages with SSRF protection, verification labels, and citations.
 - **Media:** optional TTS, STT, OCR, and approved local vision analysis.
 - **Evaluation:** model metrics, feedback, resource checks, and owner-approved improvement proposals.
+- **Backups:** create/restore local backups and view API activity logs. Daily automated backups are scheduled.
 - **Models:** review installed models and the hardware-aware catalog. Download and delete actions require confirmation.
 - **Settings:** customize the AI name, owner name, language, default model, context length, mode, response length, personality, and system instructions.
 - **Hardware:** inspect detected RAM, CPU, GPU, disk, and recommendations.
