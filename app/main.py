@@ -17,6 +17,7 @@ from app.database import Database
 from app.documents import MAX_FILE_BYTES, DocumentService
 from app.evaluation import EvaluationService
 from app.hardware import detect_hardware
+from app.improvement import ImprovementLoopRunner, ImprovementLoopService
 from app.media import MediaService
 from app.planner import TaskPlanner
 from app.research import ResearchService
@@ -84,6 +85,8 @@ research_schedule_service = ResearchScheduleService(RESEARCH_DB_PATH, RESEARCH_R
 research_schedule_runner = ResearchScheduleRunner(research_schedule_service)
 media_service = MediaService(MEDIA_DIR)
 evaluation_service = EvaluationService(EVALUATION_DB_PATH)
+improvement_loop_service = ImprovementLoopService(EVALUATION_DB_PATH, evaluation_service)
+improvement_loop_runner = ImprovementLoopRunner(improvement_loop_service)
 backup_service = BackupService(DATA_DIR, BACKUP_DIR)
 backup_scheduler = BackupScheduler(backup_service)
 activity_log = ActivityLog(ACTIVITY_LOG_PATH)
@@ -712,6 +715,38 @@ def list_research_logs() -> list[dict]:
 @app.get("/api/evaluation/resources")
 def evaluation_resources() -> dict:
     return evaluation_service.resource_check()
+
+
+@app.post("/api/evaluation/improvement-loop/run")
+def run_improvement_loop() -> dict:
+    try:
+        return improvement_loop_service.run_loop()
+    except Exception as error:
+        raise evaluation_error(error)
+
+
+@app.post("/api/evaluation/improvement-loop/start")
+def start_improvement_loop(payload: ProposalApproveRequest) -> dict:
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation is required before starting the automatic improvement loop.")
+    improvement_loop_runner.start()
+    return {"status": "running"}
+
+
+@app.post("/api/evaluation/improvement-loop/stop")
+def stop_improvement_loop() -> dict:
+    improvement_loop_runner.stop()
+    return {"status": "stopped"}
+
+
+@app.get("/api/evaluation/improvement-loop/status")
+def improvement_loop_status() -> dict:
+    return improvement_loop_runner.status()
+
+
+@app.get("/api/evaluation/improvement-loop/items")
+def improvement_loop_items() -> list[dict]:
+    return improvement_loop_service.list_items()
 
 
 def backup_error(error: Exception) -> HTTPException:
