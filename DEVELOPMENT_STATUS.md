@@ -83,6 +83,11 @@
 - BM25-based lightweight retrieval improvement.
 - Backups and activity interface panel.
 
+### Autonomy batch 2
+
+- Rule-based autonomous task planner with safe command and manual steps.
+- Auto plan button in the Tasks interface; every execution step still requires owner approval.
+
 ## Remaining work
 
 - Phase 7 remains excluded by owner.
@@ -101,7 +106,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **55 passed, 1 warning in 2.37s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **57 passed, 1 warning in 2.62s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.

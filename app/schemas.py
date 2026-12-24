@@ -140,6 +140,11 @@ class TaskCreateRequest(BaseModel):
     steps: list[dict] = Field(min_length=1, max_length=50)
 
 
+class TaskPlanRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    objective: str = Field(default="", max_length=1000)
+
+
 class TaskRunRequest(BaseModel):
     confirm: bool = False
 

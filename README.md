@@ -58,7 +58,7 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 - **Knowledge:** add, edit, search, and delete local knowledge items.
 - **Files:** directly upload PDF/images from your computer, process documents, run restricted batch jobs, search files, summarize text, and parse questions.
 - **Coding:** list and read source files, preview diffs, write or delete with backups, and run approved commands.
-- **Tasks:** create approved task plans, run steps with checkpoints, resume or cancel tasks, and manage owner-approved schedules.
+- **Tasks:** auto-generate safe task plans, run steps with checkpoints, resume or cancel tasks, and manage owner-approved schedules.
 - **Research:** search and read public pages with SSRF protection, verification labels, and citations.
 - **Media:** optional TTS, STT, OCR, and approved local vision analysis.
 - **Evaluation:** model metrics, feedback, resource checks, and owner-approved improvement proposals.

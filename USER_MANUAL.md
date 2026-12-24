@@ -49,7 +49,7 @@ Open **Coding** and enter a restricted source path. Use **Preview diff** before 
 
 ## Tasks and automation
 
-Open **Tasks** to create a plan. Each step requires your approval and saves a checkpoint. Pause, resume, retry, or cancel anytime. Schedules only run commands you explicitly approved; the laptop and application must be running for scheduled work.
+Open **Tasks** to create a plan or use **Auto plan** for safe rule-based planning. Each step requires your approval and saves a checkpoint. Pause, resume, retry, or cancel anytime. Schedules only run commands you explicitly approved; the laptop and application must be running for scheduled work.
 
 ## Web research
 
