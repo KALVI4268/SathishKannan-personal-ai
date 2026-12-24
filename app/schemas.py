@@ -106,3 +106,30 @@ class ExcelRequest(BaseModel):
 
 class DocumentImagesRequest(BaseModel):
     path: str = Field(min_length=1, max_length=500)
+
+
+class WorkspaceReadRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+
+
+class WorkspacePreviewRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    content: str = Field(max_length=200000)
+
+
+class WorkspaceWriteRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    content: str = Field(max_length=200000)
+    confirm: bool = False
+    backup: bool = True
+
+
+class WorkspaceDeleteRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    confirm: bool = False
+    backup: bool = True
+
+
+class WorkspaceCommandRequest(BaseModel):
+    command: str = Field(min_length=1, max_length=500)
+    confirm: bool = False

@@ -8,7 +8,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app import ollama
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import DATA_DIR, DB_PATH, DOCUMENT_DIR, SETTINGS_PATH, SettingsStore
+from app.config import BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, SETTINGS_PATH, SettingsStore
+from app.coding import CodingService
 from app.database import Database
 from app.documents import DocumentService
 from app.hardware import detect_hardware
@@ -27,12 +28,18 @@ from app.schemas import (
     MemoryCreate,
     MemoryUpdate,
     ModelAction,
+    WorkspaceCommandRequest,
+    WorkspaceDeleteRequest,
+    WorkspacePreviewRequest,
+    WorkspaceReadRequest,
+    WorkspaceWriteRequest,
 )
 
-app = FastAPI(title="Sathish AI", version="0.3.0")
+app = FastAPI(title="Sathish AI", version="0.4.0")
 settings_store = SettingsStore(SETTINGS_PATH)
 database = Database(DB_PATH)
 document_service = DocumentService(DOCUMENT_DIR)
+coding_service = CodingService(BASE_DIR, BACKUP_DIR)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MINIMUM_RAM_GB = {
@@ -277,6 +284,59 @@ def extract_images(payload: DocumentImagesRequest) -> dict:
         return {"files": document_service.extract_images(payload.path)}
     except Exception as error:
         raise document_error(error)
+
+
+def coding_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.get("/api/workspace/files")
+def workspace_files(directory: str = ".") -> list[str]:
+    try:
+        return coding_service.list_files(directory)
+    except Exception as error:
+        raise coding_error(error)
+
+
+@app.post("/api/workspace/read")
+def workspace_read(payload: WorkspaceReadRequest) -> dict:
+    try:
+        return coding_service.read_file(payload.path)
+    except Exception as error:
+        raise coding_error(error)
+
+
+@app.post("/api/workspace/preview")
+def workspace_preview(payload: WorkspacePreviewRequest) -> dict:
+    try:
+        return coding_service.preview_write(payload.path, payload.content)
+    except Exception as error:
+        raise coding_error(error)
+
+
+@app.post("/api/workspace/write")
+def workspace_write(payload: WorkspaceWriteRequest) -> dict:
+    try:
+        return coding_service.write_file(payload.path, payload.content, payload.confirm, payload.backup)
+    except Exception as error:
+        raise coding_error(error)
+
+
+@app.post("/api/workspace/delete")
+def workspace_delete(payload: WorkspaceDeleteRequest) -> dict:
+    try:
+        return coding_service.delete_file(payload.path, payload.confirm, payload.backup)
+    except Exception as error:
+        raise coding_error(error)
+
+
+@app.post("/api/workspace/command")
+def workspace_command(payload: WorkspaceCommandRequest) -> dict:
+    try:
+        return coding_service.run_command(payload.command, payload.confirm)
+    except Exception as error:
+        raise coding_error(error)
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:

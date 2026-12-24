@@ -10,7 +10,10 @@
 - Model downloads require explicit owner confirmation.
 - Catalog downloads are restricted to small Phase 1 models and checked against total RAM.
 - Model deletion requires explicit owner confirmation.
-- Phase 1 has no terminal execution, file access, web research, or autonomous tools.
+- Document access is restricted to `data/documents`.
+- Coding writes and deletes require confirmation and backups; restricted paths include `.git`, `.venv`, `data`, and dependency caches.
+- Commands require confirmation and an allowlist; shell operators and Git writes are blocked.
+- Web research and autonomous tools remain disabled until their phases.
 - Model output is treated as untrusted text and is never executed.
 
 ## Safe use
@@ -25,7 +28,7 @@ Model output and user-provided content must not be treated as commands. Phase 1 
 
 ## Data control
 
-Phase 1 stores settings only. It does not silently send private information to an external service. Ollama model downloads require internet access, but chat itself can operate offline after installation.
+Settings, conversations, memories, knowledge, documents, and workspace backups are stored locally. The application does not silently send private information to an external service. Ollama model downloads require internet access, but chat itself can operate offline after installation.
 
 ## Future requirements
 

@@ -7,6 +7,7 @@ from app import main
 from app.config import SettingsStore
 from app.database import Database
 from app.documents import DocumentService
+from app.coding import CodingService
 
 
 @pytest.fixture
@@ -14,6 +15,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "settings_store", SettingsStore(tmp_path / "settings.json"))
     monkeypatch.setattr(main, "database", Database(tmp_path / "personal_ai.db"))
     monkeypatch.setattr(main, "document_service", DocumentService(tmp_path / "documents"))
+    workspace = tmp_path / "workspace"
+    (workspace / "app").mkdir(parents=True)
+    (workspace / "app" / "file.py").write_text("print('old')\n", encoding="utf-8")
+    monkeypatch.setattr(main, "coding_service", CodingService(workspace, tmp_path / "backups"))
     monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
     with TestClient(main.app) as test_client:
         yield test_client
@@ -184,3 +189,20 @@ def test_document_api(client):
     )
     assert excel.status_code == 200
     assert (root / "questions.xlsx").exists()
+
+
+def test_workspace_api(client):
+    assert client.get("/api/workspace/files?directory=app").json() == ["app/file.py"]
+    assert client.post("/api/workspace/read", json={"path": "app/file.py"}).json()["content"] == "print('old')\n"
+    preview = client.post("/api/workspace/preview", json={"path": "app/file.py", "content": "print('new')\n"})
+    assert "-print('old')" in preview.json()["diff"]
+    assert client.post("/api/workspace/write", json={"path": "app/file.py", "content": "print('new')\n"}).status_code == 400
+    written = client.post(
+        "/api/workspace/write",
+        json={"path": "app/file.py", "content": "print('new')\n", "confirm": True},
+    )
+    assert written.status_code == 200
+    assert written.json()["backup"]
+    command = client.post("/api/workspace/command", json={"command": "python -m compileall -q app", "confirm": True})
+    assert command.status_code == 200
+    assert command.json()["exit_code"] == 0

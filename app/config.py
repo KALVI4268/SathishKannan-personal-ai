@@ -10,6 +10,8 @@ DATA_DIR = BASE_DIR / "data"
 SETTINGS_PATH = DATA_DIR / "settings.json"
 DB_PATH = DATA_DIR / "personal_ai.db"
 DOCUMENT_DIR = DATA_DIR / "documents"
+WORKSPACE_ROOT = BASE_DIR
+BACKUP_DIR = DATA_DIR / "backups"
 
 
 class SettingsStore:

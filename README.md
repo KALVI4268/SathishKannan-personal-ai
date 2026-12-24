@@ -1,6 +1,6 @@
 # SathishKannan Personal AI
 
-A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 through 3 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, lightweight RAG retrieval, and restricted document processing.
+A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 through 4 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, lightweight RAG retrieval, restricted document processing, and a confirmed coding workspace.
 
 ## Architecture
 
@@ -57,6 +57,7 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 - **Memory:** add, edit, search, delete, and export personal memory.
 - **Knowledge:** add, edit, search, and delete local knowledge items.
 - **Files:** process documents, run restricted batch jobs, search files, summarize text, and parse questions.
+- **Coding:** list and read source files, preview diffs, write or delete with backups, and run approved commands.
 - **Models:** review installed models and the hardware-aware catalog. Download and delete actions require confirmation.
 - **Settings:** customize the AI name, owner name, language, default model, context length, mode, response length, personality, and system instructions.
 - **Hardware:** inspect detected RAM, CPU, GPU, disk, and recommendations.
@@ -77,6 +78,7 @@ app/
   config.py            Local settings storage
   database.py          SQLite conversations, memories, and knowledge
   documents.py         Restricted document processing and Excel output
+  coding.py            Confirmed workspace file and command operations
   search.py            Unicode-aware lightweight retrieval
   hardware.py          RAM, CPU, GPU, and disk detection
   ollama.py            Ollama API client and streaming
@@ -117,11 +119,11 @@ Back up the `data/` folder to preserve settings, conversations, memories, and kn
 
 ## Security and licenses
 
-See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Document access is restricted to `data/documents`; terminal execution and web research remain disabled until their phases. Model output must always be treated as untrusted text.
+See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Document access is restricted to `data/documents`; coding access is restricted to source paths with backups and command approval. Web research remains disabled until its phase. Model output must always be treated as untrusted text.
 
 ## Current limitations
 
 - Advanced semantic search and automatic learning improvements are still planned.
-- Optional OCR requires Tesseract and language data. Coding-agent, web-research, voice, and vision modules are still pending.
+- Optional OCR requires Tesseract and language data. Web-research, voice, and vision modules are still pending.
 - Small models can produce incorrect answers, especially in Tamil.
 - Real model inference has not been verified in the development sandbox; see `DEVELOPMENT_STATUS.md`.

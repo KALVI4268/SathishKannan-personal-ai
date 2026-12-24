@@ -35,9 +35,17 @@
 - Excel generation and PDF image extraction.
 - Files interface panel.
 
+### Phase 4: coding workspace
+
+- Restricted source-file listing and reading.
+- Unified diff previews before changes.
+- Confirmed writes and deletes with timestamped backups.
+- Approved command allowlist for tests, compilation, and read-only Git operations.
+- Coding interface panel with load, preview, write, delete, and command controls.
+
 ## Pending phases
 
-- Phase 4: coding agent, project workspace, and Git integration.
+- Phase 5: intelligent tasks, checkpoints, and automation.
 - Phase 5: intelligent tasks, checkpoints, and automation.
 - Phase 6: web research, source verification, and citations.
 - Phase 7: excluded by owner; Kalvi Natham integration will be handled separately.
@@ -46,7 +54,7 @@
 
 ## Known issues and limitations
 
-- Markdown rendering, attachments, coding tools, web research, voice, and vision are not implemented yet.
+- Markdown rendering, attachments, web research, voice, and vision are not implemented yet.
 - Optional OCR requires the Tesseract executable and language data; it was not run in the sandbox.
 - Small models can hallucinate and have limited Tamil/Hindi quality.
 - Real Ollama inference and model downloads have not been run in the development sandbox.
@@ -55,13 +63,13 @@
 
 ## Test results
 
-- `python -m pytest -q`: **30 passed, 1 warning in 0.91s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **34 passed, 1 warning in 1.11s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall` and JavaScript `node --check`: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
 
 ## Next steps
 
-1. Implement and test Phase 4 coding workspace and approved Git operations.
-2. On the owner's Windows computer, verify Phases 1 through 3 with approved software and model downloads.
+1. Implement and test Phase 5 tasks, checkpoints, and automation.
+2. On the owner's Windows computer, verify Phases 1 through 4 with approved software and model downloads.
 3. Continue through the remaining approved phases without Kalvi Natham integration.

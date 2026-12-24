@@ -23,6 +23,7 @@
         <button data-view="memory">Memory</button>
         <button data-view="knowledge">Knowledge</button>
         <button data-view="files">Files</button>
+        <button data-view="coding">Coding</button>
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
@@ -177,6 +178,33 @@
         </div>
         <div id="document-status" class="status-line"></div>
         <pre id="document-result" class="document-result"></pre>
+      </section>
+      <section id="view-coding" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Coding workspace</h2>
+            <p>Restricted source paths. Backups are required before overwriting or deleting files.</p>
+          </div>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">Workspace path <input id="workspace-path" placeholder="app/file.py"></label>
+          <div class="form-actions">
+            <button id="workspace-list" class="secondary">List files</button>
+            <button id="workspace-load" class="primary">Load file</button>
+          </div>
+          <label class="full-field">File content <textarea id="workspace-content" rows="10"></textarea></label>
+          <div class="form-actions">
+            <button id="workspace-preview" class="secondary">Preview diff</button>
+            <button id="workspace-write" class="primary">Write with backup</button>
+            <button id="workspace-delete" class="danger">Delete with backup</button>
+          </div>
+          <label class="full-field">Approved command <input id="workspace-command" placeholder="python -m pytest -q"></label>
+          <div class="form-actions">
+            <button id="workspace-run" class="secondary">Run approved command</button>
+          </div>
+        </div>
+        <div id="workspace-status" class="status-line"></div>
+        <pre id="workspace-result" class="document-result"></pre>
       </section>
       <section id="view-settings" class="view">
         <div class="panel-header">

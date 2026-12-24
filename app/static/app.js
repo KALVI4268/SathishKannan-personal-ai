@@ -16,6 +16,7 @@ const viewDetails = {
   memory: ["Memory", "Owner-controlled long-term memory"],
   knowledge: ["Knowledge", "Local knowledge base and RAG retrieval"],
   files: ["Files", "Local document processing and batch jobs"],
+  coding: ["Coding", "Restricted workspace, diffs, backups, and approved commands"],
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
@@ -675,6 +676,110 @@ async function parseDocumentQuestions() {
   }
 }
 
+function showWorkspaceResult(value) {
+  byId("workspace-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function workspaceList() {
+  try {
+    showWorkspaceResult(await (await request("/api/workspace/files?directory=." )).json());
+    setStatus("workspace-status", "Workspace files listed.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceRead() {
+  try {
+    const response = await request("/api/workspace/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: byId("workspace-path").value.trim() }),
+    });
+    const data = await response.json();
+    byId("workspace-content").value = data.content;
+    showWorkspaceResult(data.path);
+    setStatus("workspace-status", "File loaded.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspacePreview() {
+  try {
+    const response = await request("/api/workspace/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: byId("workspace-path").value.trim(),
+        content: byId("workspace-content").value,
+      }),
+    });
+    const data = await response.json();
+    showWorkspaceResult(data.diff || "No differences.");
+    setStatus("workspace-status", "Diff preview ready.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceWrite() {
+  if (!window.confirm("Write this file? A backup will be created before overwriting.")) return;
+  try {
+    const response = await request("/api/workspace/write", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: byId("workspace-path").value.trim(),
+        content: byId("workspace-content").value,
+        confirm: true,
+        backup: true,
+      }),
+    });
+    showWorkspaceResult(await response.json());
+    setStatus("workspace-status", "File written with backup.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceDelete() {
+  if (!window.confirm("Delete this file? A backup will be created first.")) return;
+  try {
+    const response = await request("/api/workspace/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: byId("workspace-path").value.trim(),
+        confirm: true,
+        backup: true,
+      }),
+    });
+    showWorkspaceResult(await response.json());
+    setStatus("workspace-status", "File deleted with backup.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function workspaceCommand() {
+  if (!window.confirm("Run this approved command? Tests can execute project code.")) return;
+  try {
+    const response = await request("/api/workspace/command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        command: byId("workspace-command").value.trim(),
+        confirm: true,
+      }),
+    });
+    showWorkspaceResult(await response.json());
+    setStatus("workspace-status", "Command finished.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
 async function pullModel(model) {
   if (!window.confirm(`Download ${model}? This uses internet and disk space. Continue only if you approve.`)) return;
   setStatus("model-status", `Downloading ${model}...`);
@@ -777,6 +882,12 @@ function bindEvents() {
   byId("document-search-button").addEventListener("click", searchDocuments);
   byId("document-summarize").addEventListener("click", summarizeDocument);
   byId("document-parse").addEventListener("click", parseDocumentQuestions);
+  byId("workspace-list").addEventListener("click", workspaceList);
+  byId("workspace-load").addEventListener("click", workspaceRead);
+  byId("workspace-preview").addEventListener("click", workspacePreview);
+  byId("workspace-write").addEventListener("click", workspaceWrite);
+  byId("workspace-delete").addEventListener("click", workspaceDelete);
+  byId("workspace-run").addEventListener("click", workspaceCommand);
 }
 
 async function init() {
