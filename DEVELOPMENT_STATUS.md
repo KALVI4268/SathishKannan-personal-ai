@@ -110,6 +110,13 @@
 - Browser microphone recording encoded as WAV, uploaded for local Vosk transcription, then executed as a voice command.
 - Voice command controls in the Media interface panel.
 
+### Autonomy batch 6
+
+- Read-only Git status, diff stat, and log in the Coding interface panel.
+- Owner-confirmed branch creation and commits limited to explicit workspace file paths.
+- Direct commits to main/master are blocked; generated directories and path escapes are rejected.
+- Push remains manual; no automatic push, pull, or remote mutation.
+
 ## Remaining work
 
 - Phase 7 remains excluded by owner.
@@ -128,7 +135,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **79 passed, 1 warning in 2.65s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **84 passed, 1 warning in 4.56s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.

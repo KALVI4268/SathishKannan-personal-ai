@@ -863,6 +863,53 @@ async function workspaceCommand() {
   }
 }
 
+function showGitResult(value) {
+  byId("git-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function gitAction(action) {
+  try {
+    const response = await request(`/api/git/${action}`);
+    showGitResult(await response.json());
+    setStatus("workspace-status", `Git ${action} loaded.`);
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function createGitBranch() {
+  const name = byId("git-branch-name").value.trim();
+  if (!window.confirm(`Create and switch to branch '${name}'?`)) return;
+  try {
+    const response = await request("/api/git/branch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, confirm: true }),
+    });
+    showGitResult(await response.json());
+    setStatus("workspace-status", `Branch ${name} created.`);
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
+async function commitGitFiles() {
+  const message = byId("git-commit-message").value.trim();
+  const paths = byId("git-commit-paths").value.split(",").map((item) => item.trim()).filter(Boolean);
+  if (!window.confirm(`Commit these file(s) with message '${message}'?`)) return;
+  try {
+    const response = await request("/api/git/commit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, paths, confirm: true }),
+    });
+    showGitResult(await response.json());
+    setStatus("workspace-status", "Commit created locally. Push stays manual.");
+  } catch (error) {
+    setStatus("workspace-status", error.message, true);
+  }
+}
+
 async function loadTaskDashboard() {
   try {
     const [tasksResponse, schedulesResponse, logsResponse] = await Promise.all([
@@ -1566,6 +1613,11 @@ function bindEvents() {
   byId("workspace-write").addEventListener("click", workspaceWrite);
   byId("workspace-delete").addEventListener("click", workspaceDelete);
   byId("workspace-run").addEventListener("click", workspaceCommand);
+  byId("git-status").addEventListener("click", () => gitAction("status"));
+  byId("git-diff").addEventListener("click", () => gitAction("diff"));
+  byId("git-log").addEventListener("click", () => gitAction("log"));
+  byId("git-branch-create").addEventListener("click", createGitBranch);
+  byId("git-commit").addEventListener("click", commitGitFiles);
   byId("task-refresh").addEventListener("click", loadTaskDashboard);
   byId("task-form").addEventListener("submit", createTask);
   byId("task-autoplan").addEventListener("click", autoPlanTask);

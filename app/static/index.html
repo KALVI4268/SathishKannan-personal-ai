@@ -212,6 +212,23 @@
         </div>
         <div id="workspace-status" class="status-line"></div>
         <pre id="workspace-result" class="document-result"></pre>
+        <h3>Git integration</h3>
+        <p>Status, diff, and log are read-only. Branch creation and commits always require your confirmation. Direct commits to main/master are blocked, and push stays manual.</p>
+        <div class="form-actions">
+          <button id="git-status" class="secondary" type="button">Git status</button>
+          <button id="git-diff" class="secondary" type="button">Diff stat</button>
+          <button id="git-log" class="secondary" type="button">Recent commits</button>
+        </div>
+        <div class="settings-form">
+          <label>New branch name <input id="git-branch-name" placeholder="vibe/my-change"></label>
+          <label>Commit message <input id="git-commit-message"></label>
+          <label class="full-field">Files to commit (comma separated) <input id="git-commit-paths" placeholder="app/main.py, tests/test_api.py"></label>
+          <div class="form-actions full-field">
+            <button id="git-branch-create" class="secondary" type="button">Create branch</button>
+            <button id="git-commit" class="primary" type="button">Commit files</button>
+          </div>
+        </div>
+        <pre id="git-result" class="document-result"></pre>
       </section>
       <section id="view-tasks" class="view">
         <div class="panel-header">
