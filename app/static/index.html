@@ -500,14 +500,20 @@
         <div class="settings-form">
           <label class="full-field">LaTeX <textarea id="math-tex" rows="4">\frac{-b \pm \sqrt{b^2-4ac}}{2a}</textarea></label>
           <label class="checkbox-label"><input type="checkbox" id="math-display" checked> Display mode (block formula)</label>
+          <label class="full-field math-scale-row">Math size (applies everywhere)
+            <span class="math-scale-control">
+              <input id="math-scale" type="range" min="100" max="220" step="10" value="100">
+              <span id="math-scale-value" class="badge">100%</span>
+            </span>
+          </label>
           <div class="form-actions full-field">
             <button id="math-render" class="primary" type="button">Render</button>
             <button id="math-copy" class="secondary" type="button">Copy LaTeX</button>
           </div>
         </div>
-        <div id="math-preview" class="document-result"></div>
+        <div id="math-preview" class="math-preview"></div>
         <h3>Photo to LaTeX</h3>
-        <p>Upload a photo of a book page with a formula. Requires pix2tex (requirements-math.txt) and at least 16 GB RAM; otherwise type the LaTeX above.</p>
+        <p>Photo to LaTeX needs the optional pix2tex package (requirements-math.txt) and a computer with at least 16 GB RAM. On lower-RAM computers, type the LaTeX above instead — typing and rendering work fully offline.</p>
         <div class="settings-form">
           <label class="full-field">Formula photo <input id="math-image" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp"></label>
           <div class="form-actions full-field"><button id="math-extract" class="secondary" type="button">Extract LaTeX from photo</button></div>

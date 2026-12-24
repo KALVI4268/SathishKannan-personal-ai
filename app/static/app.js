@@ -1718,6 +1718,22 @@ async function improvementLoopAction(action) {
   }
 }
 
+function applyMathScale() {
+  const percent = Number(localStorage.getItem("math-scale") || 100);
+  document.documentElement.style.setProperty("--math-scale", String(percent / 100));
+  byId("math-scale-value").textContent = `${percent}%`;
+}
+
+function initMathScale() {
+  const slider = byId("math-scale");
+  slider.value = localStorage.getItem("math-scale") || 100;
+  applyMathScale();
+  slider.addEventListener("input", () => {
+    localStorage.setItem("math-scale", slider.value);
+    applyMathScale();
+  });
+}
+
 function renderMathPreview() {
   const preview = byId("math-preview");
   if (!window.katex) {
@@ -1759,7 +1775,8 @@ async function extractMathFromPhoto() {
     renderMathPreview();
     setStatus("math-status-line", "Formula extracted. Review the LaTeX above.");
   } catch (error) {
-    setStatus("math-status-line", error.message, true);
+    const disabled = error.message.toLowerCase().includes("math ocr is disabled");
+    setStatus("math-status-line", disabled ? `Info: ${error.message}` : error.message, !disabled);
   }
 }
 
@@ -2051,6 +2068,7 @@ function bindEvents() {
   byId("math-status").addEventListener("click", mathOcrStatus);
   byId("math-tex").addEventListener("input", renderMathPreview);
   byId("math-display").addEventListener("change", renderMathPreview);
+  initMathScale();
   byId("evaluation-run").addEventListener("click", runEvaluation);
   byId("proposal-create").addEventListener("click", createProposal);
   byId("evaluation-resources").addEventListener("click", checkEvaluationResources);
