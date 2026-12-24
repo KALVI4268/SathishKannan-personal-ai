@@ -18,6 +18,7 @@ class AppSettings(BaseModel):
     response_length: ResponseLength = "medium"
     personality: str = Field(default="helpful, honest, and concise", max_length=500)
     system_instructions: str = Field(default="", max_length=2000)
+    image_external_enabled: bool = False
 
 
 class ChatMessage(BaseModel):
@@ -191,6 +192,15 @@ class MediaAnalyzeRequest(BaseModel):
 
 class VoiceCommandRequest(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+    confirm: bool = False
+
+
+class ImageGenerateRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=1000)
+    style: str = Field(default="art", max_length=50)
+    width: int = Field(default=512, ge=256, le=1024)
+    height: int = Field(default=512, ge=256, le=1024)
+    provider: Literal["local", "external"] = "local"
     confirm: bool = False
 
 

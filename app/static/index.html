@@ -32,6 +32,7 @@
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
+        <button data-view="dashboard">Dashboard</button>
       </nav>
       <div class="sidebar-footer">
         <span id="ollama-status" class="status-dot">Checking Ollama...</span>
@@ -319,6 +320,22 @@
           <button id="voice-command-record" class="secondary" type="button">Record and transcribe</button>
         </div>
         <pre id="voice-command-result" class="document-result"></pre>
+        <h3>Image generation</h3>
+        <p>Local generative art works offline with Pillow. External AI images stay disabled until you enable them in Settings and confirm each generation; prompts then leave your computer.</p>
+        <div class="settings-form">
+          <label class="full-field">Image prompt <input id="image-prompt" maxlength="1000"></label>
+          <label>Style
+            <select id="image-style"><option value="art">Art</option><option value="gradient">Gradient</option><option value="circles">Circles</option><option value="stripes">Stripes</option></select>
+          </label>
+          <label>Provider
+            <select id="image-provider"><option value="local">Local (offline)</option><option value="external">External AI</option></select>
+          </label>
+          <div class="form-actions full-field">
+            <button id="image-generate" class="primary" type="button">Generate image</button>
+            <button id="images-refresh" class="secondary" type="button">Refresh images</button>
+          </div>
+        </div>
+        <div id="image-list" class="card-list"></div>
       </section>
       <section id="view-evaluation" class="view">
         <div class="panel-header">
@@ -429,6 +446,23 @@
           <button id="refresh-hardware" class="secondary">Refresh</button>
         </div>
         <div id="hardware-info" class="card-list"></div>
+      </section>
+      <section id="view-dashboard" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Autonomous dashboard</h2>
+            <p>Live local status with automatic refresh every 30 seconds, plus saved Markdown snapshots.</p>
+          </div>
+          <div class="card-actions">
+            <button id="dashboard-snapshot" class="primary">Save snapshot</button>
+            <button id="dashboard-refresh" class="secondary">Refresh</button>
+          </div>
+        </div>
+        <div id="dashboard-status" class="status-line"></div>
+        <div id="dashboard-cards" class="card-list"></div>
+        <h3>Snapshots</h3>
+        <div id="dashboard-snapshot-list" class="card-list"></div>
+        <pre id="dashboard-result" class="document-result"></pre>
       </section>
     </main>
   </div>

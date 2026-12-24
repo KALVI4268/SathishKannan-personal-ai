@@ -117,6 +117,13 @@
 - Direct commits to main/master are blocked; generated directories and path escapes are rejected.
 - Push remains manual; no automatic push, pull, or remote mutation.
 
+### Image generation and autonomous dashboard
+
+- Offline local generative art (Pillow) with art, gradient, circles, and stripes styles; images save under `data/media/images`.
+- Optional external AI image generation stays disabled by default; it requires a Settings opt-in and per-generation owner confirmation because prompts leave the computer.
+- Generated image gallery in the Media interface panel with validated file names and a 10 MB limit.
+- Autonomous dashboard panel with live local status, automatic 30 second refresh, and owner-saved Markdown snapshots under `data/dashboard`.
+
 ## Remaining work
 
 - Phase 7 remains excluded by owner.
@@ -135,7 +142,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **84 passed, 1 warning in 4.56s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **95 passed, 1 warning in 4.66s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
