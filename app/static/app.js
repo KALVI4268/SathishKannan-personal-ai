@@ -390,6 +390,8 @@ async function loadSettings() {
   byId("settings-ai-name").value = state.settings.ai_name;
   byId("settings-owner-name").value = state.settings.owner_name;
   byId("settings-language").value = state.settings.language;
+  const voiceLanguages = { tamil: "ta-IN", english: "en-IN", hindi: "hi-IN", auto: "ta-IN" };
+  byId("voice-lang").value = voiceLanguages[state.settings.language] || "ta-IN";
   byId("settings-context-length").value = String(state.settings.context_length);
   byId("settings-mode").value = state.settings.mode;
   byId("settings-response-length").value = state.settings.response_length;
@@ -1987,6 +1989,77 @@ async function saveSettings(event) {
   }
 }
 
+const voiceState = { recognition: null, listening: false };
+
+function setVoiceListening(listening) {
+  voiceState.listening = listening;
+  const button = byId("voice-input-button");
+  button.classList.toggle("recording", listening);
+  button.textContent = listening ? "⏹" : "🎤";
+  const label = listening ? "Stop voice typing" : "Start voice typing";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+
+function initVoiceInput() {
+  const button = byId("voice-input-button");
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    button.addEventListener("click", () => {
+      setStatus(
+        "chat-status",
+        "This browser does not support voice typing. Use Chrome/Edge, or the Media panel Vosk transcription for offline use.",
+        true,
+      );
+    });
+    return;
+  }
+  button.addEventListener("click", () => {
+    if (voiceState.listening) {
+      voiceState.recognition?.stop();
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    voiceState.recognition = recognition;
+    recognition.lang = byId("voice-lang").value;
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    let finalText = "";
+    recognition.onstart = () => {
+      setVoiceListening(true);
+      const language = byId("voice-lang").selectedOptions[0].textContent;
+      setStatus("chat-status", `Listening in ${language}... speak now. Your browser's speech service may process the audio.`);
+    };
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const transcript = event.results[index][0].transcript;
+        if (event.results[index].isFinal) finalText += transcript;
+        else interim += transcript;
+      }
+      byId("message-input").value = (finalText || interim).trim();
+    };
+    recognition.onerror = (event) => {
+      setVoiceListening(false);
+      setStatus("chat-status", `Voice error: ${event.error}. Check microphone permission and try again.`, true);
+    };
+    recognition.onend = () => {
+      setVoiceListening(false);
+      if (finalText) {
+        const input = byId("message-input");
+        input.value = finalText.trim();
+        setStatus("chat-status", "Speech converted to text. Press Enter to send, or edit first.");
+        input.focus();
+      }
+    };
+    try {
+      recognition.start();
+    } catch (error) {
+      setStatus("chat-status", error.message, true);
+    }
+  });
+}
+
 function initNavSearch() {
   const input = byId("nav-search");
   input.addEventListener("input", () => {
@@ -2093,6 +2166,7 @@ function bindEvents() {
   byId("math-display").addEventListener("change", renderMathPreview);
   initMathScale();
   initNavSearch();
+  initVoiceInput();
   byId("evaluation-run").addEventListener("click", runEvaluation);
   byId("proposal-create").addEventListener("click", createProposal);
   byId("evaluation-resources").addEventListener("click", checkEvaluationResources);

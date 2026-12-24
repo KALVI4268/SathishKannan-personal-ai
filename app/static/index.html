@@ -95,15 +95,23 @@
               </select>
             </label>
             <label class="checkbox-label"><input type="checkbox" id="use-rag"> Use memory</label>
+            <label>Voice
+              <select id="voice-lang">
+                <option value="ta-IN">Tamil</option>
+                <option value="en-IN">English</option>
+                <option value="hi-IN">Hindi</option>
+              </select>
+            </label>
           </div>
           <div class="input-row">
             <textarea id="message-input" rows="3" placeholder="Type a message in Tamil, English, or Hindi..."></textarea>
             <div class="input-actions">
-              <button id="send-button" class="primary">Send</button>
-              <button id="stop-button" class="danger" hidden>Stop</button>
+              <button id="voice-input-button" class="secondary icon-button" type="button" aria-label="Start voice typing" title="Voice typing (Tamil, English, Hindi)">🎤</button>
+              <button id="send-button" class="primary icon-button" type="button" aria-label="Send message" title="Send">➤</button>
+              <button id="stop-button" class="danger icon-button" type="button" aria-label="Stop generation" title="Stop" hidden>⏹</button>
             </div>
           </div>
-          <div id="chat-status" class="status-line">Enter to send. Commands: /image &lt;prompt&gt;, /math &lt;latex&gt;. Math: $...$ or $$...$$.</div>
+          <div id="chat-status" class="status-line">Enter to send. Commands: /image &lt;prompt&gt;, /math &lt;latex&gt;. 🎤 tap to speak (Tamil, English, Hindi).</div>
         </div>
       </section>
       <section id="view-models" class="view">
