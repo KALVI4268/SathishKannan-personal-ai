@@ -55,6 +55,10 @@ Open **Tasks** to create a plan. Each step requires your approval and saves a ch
 
 Open **Research** and enter a query or public URL. The module blocks private and local networks and never sends private files, credentials, or memory. Sources include retrieval time and verification labels. Summaries are AI-generated and important claims still need independent verification.
 
+## Media and evaluation
+
+Open **Media** for optional TTS, STT, OCR, and approved local vision analysis. Install `requirements-media.txt` and the required engines/models first. Open **Evaluation** to run metrics, check resources, and review improvement proposals. Memory/knowledge proposals apply only after your approval; code/model proposals require manual review. Actual LoRA training uses `scripts/finetune_lora.py` with `--confirm` and suitable resources.
+
 ## Settings
 
 Settings are saved in `data/settings.json`.

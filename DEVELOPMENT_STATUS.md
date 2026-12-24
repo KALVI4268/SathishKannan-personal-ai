@@ -59,15 +59,28 @@
 - Extractive summaries with AI-generated-analysis disclaimers.
 - Research interface panel.
 
-## Pending phases
+### Phase 8: voice and vision
 
-- Phase 7: excluded by owner; Kalvi Natham integration will be handled separately.
-- Phase 8: optional voice, vision, and multilingual enhancements.
-- Phase 9: model evaluation, fine-tuning research, and research + owner-approval self-improvement.
+- Optional TTS, Vosk STT, OCR, and local vision-model analysis services.
+- Restricted media paths and owner confirmation for audio/vision actions.
+- Media interface panel and optional dependency templates.
+
+### Phase 9: evaluation and research
+
+- Evaluation dataset metrics, feedback, research logs, and resource checks.
+- Optional LoRA fine-tuning script with explicit confirmation and resource gates.
+- Research + owner-approval self-improvement proposals; code/model changes require manual review.
+- Evaluation interface panel.
+
+## Remaining work
+
+- Phase 7 remains excluded by owner.
+- Real voice/vision hardware verification and actual LoRA training require the owner's approved environment.
 
 ## Known issues and limitations
 
-- Markdown rendering, attachments, voice, and vision are not implemented yet.
+- Markdown rendering and attachments are not implemented yet.
+- Real TTS/STT/OCR/vision inference and actual LoRA training were not run in the development sandbox.
 - Optional OCR requires the Tesseract executable and language data; it was not run in the sandbox.
 - Small models can hallucinate and have limited Tamil/Hindi quality.
 - Real Ollama inference and model downloads have not been run in the development sandbox.
@@ -76,13 +89,13 @@
 
 ## Test results
 
-- `python -m pytest -q`: **41 passed, 1 warning in 1.61s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **49 passed, 1 warning in 1.80s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall` and JavaScript `node --check`: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
 
 ## Next steps
 
-1. Implement and test Phase 8 optional voice and vision modules.
-2. On the owner's Windows computer, verify Phases 1 through 6 with approved software and model downloads.
-3. Continue through the remaining approved phases without Kalvi Natham integration.
+1. On the owner's Windows computer, verify Phases 1 through 9 with approved software, optional media dependencies, and model downloads.
+2. Run actual LoRA training only on hardware that passes the resource checks and with owner approval.
+3. Kalvi Natham integration remains separate as requested.

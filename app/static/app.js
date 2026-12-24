@@ -19,6 +19,8 @@ const viewDetails = {
   coding: ["Coding", "Restricted workspace, diffs, backups, and approved commands"],
   tasks: ["Tasks", "Approved task steps, checkpoints, and schedules"],
   research: ["Research", "Public web sources, verification, and citations"],
+  media: ["Media", "Optional voice, OCR, and vision modules"],
+  evaluation: ["Evaluation", "Metrics, feedback, and approval-based improvement"],
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
@@ -924,6 +926,134 @@ async function runResearch(fetchOnly = false) {
   }
 }
 
+function showMediaResult(value) {
+  byId("media-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function loadMediaStatus() {
+  try {
+    const response = await request("/api/media/status");
+    setStatus("media-status", JSON.stringify(await response.json()));
+  } catch (error) {
+    setStatus("media-status", error.message, true);
+  }
+}
+
+async function mediaAction(action) {
+  if (["tts", "analyze"].includes(action) && !window.confirm("Approve this media action?")) return;
+  const path = byId("media-path").value.trim();
+  const configurations = {
+    tts: ["/api/media/tts", { text: byId("media-text").value, confirm: true }],
+    stt: ["/api/media/stt", { path, model_path: byId("media-model-path").value.trim() }],
+    ocr: ["/api/media/ocr", { path }],
+    analyze: [
+      "/api/media/analyze",
+      {
+        path,
+        prompt: byId("media-prompt").value,
+        model: byId("media-vision-model").value.trim(),
+        confirm: true,
+      },
+    ],
+  };
+  const [endpoint, payload] = configurations[action];
+  try {
+    const response = await request(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    showMediaResult(await response.json());
+    setStatus("media-status", "Media action completed.");
+  } catch (error) {
+    setStatus("media-status", error.message, true);
+  }
+}
+
+function showEvaluationResult(value) {
+  byId("evaluation-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function runEvaluation() {
+  try {
+    const response = await request("/api/evaluation/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: byId("evaluation-model").value.trim(),
+        examples: JSON.parse(byId("evaluation-examples").value),
+        responses: JSON.parse(byId("evaluation-responses").value),
+      }),
+    });
+    showEvaluationResult(await response.json());
+    setStatus("evaluation-status", "Evaluation saved.");
+  } catch (error) {
+    setStatus("evaluation-status", error.message, true);
+  }
+}
+
+async function loadProposals() {
+  try {
+    const response = await request("/api/evaluation/proposals");
+    const proposals = await response.json();
+    const container = byId("evaluation-proposals");
+    container.replaceChildren();
+    for (const proposal of proposals) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", `${proposal.kind}: ${proposal.status}`));
+      card.append(makeElement("p", "", proposal.content));
+      if (proposal.status === "pending") {
+        const approve = makeElement("button", "primary", "Approve");
+        approve.addEventListener("click", async () => {
+          if (!window.confirm("Apply this improvement? Code/model proposals will only be marked for manual review.")) return;
+          try {
+            const result = await request(`/api/evaluation/proposals/${proposal.id}/approve`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ confirm: true }),
+            });
+            showEvaluationResult(await result.json());
+            await loadProposals();
+          } catch (error) {
+            setStatus("evaluation-status", error.message, true);
+          }
+        });
+        card.append(approve);
+      }
+      container.append(card);
+    }
+  } catch (error) {
+    setStatus("evaluation-status", error.message, true);
+  }
+}
+
+async function createProposal() {
+  try {
+    await request("/api/evaluation/proposals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: byId("proposal-kind").value,
+        content: byId("proposal-content").value.trim(),
+        rationale: byId("proposal-rationale").value.trim(),
+      }),
+    });
+    byId("proposal-content").value = "";
+    byId("proposal-rationale").value = "";
+    await loadProposals();
+  } catch (error) {
+    setStatus("evaluation-status", error.message, true);
+  }
+}
+
+async function checkEvaluationResources() {
+  try {
+    showEvaluationResult(await (await request("/api/evaluation/resources")).json());
+  } catch (error) {
+    setStatus("evaluation-status", error.message, true);
+  }
+}
+
 async function pullModel(model) {
   if (!window.confirm(`Download ${model}? This uses internet and disk space. Continue only if you approve.`)) return;
   setStatus("model-status", `Downloading ${model}...`);
@@ -1040,6 +1170,13 @@ function bindEvents() {
   byId("automation-stop").addEventListener("click", () => automationAction("stop"));
   byId("research-run").addEventListener("click", () => runResearch(false));
   byId("research-fetch").addEventListener("click", () => runResearch(true));
+  byId("media-tts").addEventListener("click", () => mediaAction("tts"));
+  byId("media-stt").addEventListener("click", () => mediaAction("stt"));
+  byId("media-ocr").addEventListener("click", () => mediaAction("ocr"));
+  byId("media-analyze").addEventListener("click", () => mediaAction("analyze"));
+  byId("evaluation-run").addEventListener("click", runEvaluation);
+  byId("proposal-create").addEventListener("click", createProposal);
+  byId("evaluation-resources").addEventListener("click", checkEvaluationResources);
 }
 
 async function init() {
@@ -1058,6 +1195,8 @@ async function init() {
     loadMemories(),
     loadKnowledge(),
     loadTaskDashboard(),
+    loadMediaStatus(),
+    loadProposals(),
   ]);
 }
 

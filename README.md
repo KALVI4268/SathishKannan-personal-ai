@@ -1,6 +1,6 @@
 # SathishKannan Personal AI
 
-A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 through 6 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, lightweight RAG retrieval, restricted document processing, a confirmed coding workspace, approved task automation, and public-web research with citations.
+A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 through 9 (excluding owner-excluded Phase 7) provide the local AI platform, including chat, memory, documents, coding, automation, research, optional voice/vision modules, model evaluation, LoRA fine-tuning research, and approval-based self-improvement.
 
 ## Architecture
 
@@ -60,6 +60,8 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 - **Coding:** list and read source files, preview diffs, write or delete with backups, and run approved commands.
 - **Tasks:** create approved task plans, run steps with checkpoints, resume or cancel tasks, and manage owner-approved schedules.
 - **Research:** search and read public pages with SSRF protection, verification labels, and citations.
+- **Media:** optional TTS, STT, OCR, and approved local vision analysis.
+- **Evaluation:** model metrics, feedback, resource checks, and owner-approved improvement proposals.
 - **Models:** review installed models and the hardware-aware catalog. Download and delete actions require confirmation.
 - **Settings:** customize the AI name, owner name, language, default model, context length, mode, response length, personality, and system instructions.
 - **Hardware:** inspect detected RAM, CPU, GPU, disk, and recommendations.
@@ -83,6 +85,8 @@ app/
   coding.py            Confirmed workspace file and command operations
   tasks.py             Persistent tasks, checkpoints, and schedules
   research.py          Public-web research and citation verification
+  media.py             Optional voice, OCR, and vision services
+  evaluation.py        Evaluation, feedback, and approval-based improvements
   search.py            Unicode-aware lightweight retrieval
   hardware.py          RAM, CPU, GPU, and disk detection
   ollama.py            Ollama API client and streaming
@@ -92,10 +96,13 @@ scripts/
   install_windows.bat
   launch_windows.bat
   run_tests_windows.bat
+  finetune_lora.py     Optional confirmed LoRA training script
 tests/                 Automated tests
 config.example.json    Configuration template
 requirements.txt       Runtime dependencies
 requirements-ocr.txt   Optional OCR dependencies
+requirements-media.txt Optional voice/vision dependencies
+requirements-training.txt Optional LoRA training dependencies
 DEVELOPMENT_STATUS.md  Phase status and known issues
 USER_MANUAL.md         End-user guide
 SECURITY.md            Privacy and safety controls
@@ -123,11 +130,11 @@ Back up the `data/` folder to preserve settings, conversations, memories, and kn
 
 ## Security and licenses
 
-See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Document access is restricted to `data/documents`; coding access is restricted to source paths with backups and command approval. Task steps and schedules require owner approval. Research is read-only, public-web only, and blocks private networks. Model output must always be treated as untrusted text.
+See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Document access is restricted to `data/documents`; coding access is restricted to source paths with backups and command approval. Task steps and schedules require owner approval. Research is read-only, public-web only, and blocks private networks. Media actions and improvement proposals require owner confirmation; code/model changes are never applied automatically. Model output must always be treated as untrusted text.
 
 ## Current limitations
 
 - Advanced semantic search and automatic learning improvements are still planned.
-- Optional OCR requires Tesseract and language data. Voice and vision modules are still pending.
+- Optional OCR, TTS/STT, vision inference, and actual LoRA training require separate dependencies and suitable hardware; they were not run in the development sandbox.
 - Small models can produce incorrect answers, especially in Tamil.
 - Real model inference has not been verified in the development sandbox; see `DEVELOPMENT_STATUS.md`.

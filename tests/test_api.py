@@ -9,6 +9,8 @@ from app.database import Database
 from app.documents import DocumentService
 from app.coding import CodingService
 from app.tasks import AutomationService, TaskService
+from app.media import MediaService
+from app.evaluation import EvaluationService
 
 
 @pytest.fixture
@@ -24,6 +26,8 @@ def client(tmp_path, monkeypatch):
     task_service = TaskService(tmp_path / "tasks.db", coding_service)
     monkeypatch.setattr(main, "task_service", task_service)
     monkeypatch.setattr(main, "automation_service", AutomationService(task_service))
+    monkeypatch.setattr(main, "media_service", MediaService(tmp_path / "media"))
+    monkeypatch.setattr(main, "evaluation_service", EvaluationService(tmp_path / "evaluation.db"))
     monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
     with TestClient(main.app) as test_client:
         yield test_client
@@ -234,3 +238,22 @@ def test_task_and_schedule_api(client):
     assert schedule.status_code == 201
     assert client.get("/api/schedules").json()[0]["name"] == "Compile"
     assert client.delete(f"/api/schedules/{schedule.json()['id']}").status_code == 200
+
+
+def test_media_and_evaluation_api(client):
+    assert client.get("/api/media/status").status_code == 200
+    assert client.post("/api/media/tts", json={"text": "Hello"}).status_code == 400
+    evaluated = client.post(
+        "/api/evaluation/evaluate",
+        json={"model": "test", "examples": [{"expected": "a"}], "responses": ["a"]},
+    )
+    assert evaluated.status_code == 200
+    assert evaluated.json()["metrics"]["exact_match_accuracy"] == 1.0
+    proposal = client.post(
+        "/api/evaluation/proposals",
+        json={"kind": "memory", "content": "Test memory", "rationale": "Test"},
+    )
+    assert proposal.status_code == 201
+    approved = client.post(f"/api/evaluation/proposals/{proposal.json()['id']}/approve", json={"confirm": True})
+    assert approved.status_code == 200
+    assert client.get("/api/evaluation/resources").status_code == 200
