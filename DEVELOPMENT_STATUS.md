@@ -25,9 +25,18 @@
 - Optional RAG context in chat with untrusted-content instructions.
 - History, Memory, and Knowledge interface panels.
 
+### Phase 3: documents
+
+- Restricted local document service under `data/documents`.
+- PDF, DOCX, XLSX, CSV, TXT, Markdown, JSON, source-code, image, and ZIP handling.
+- Optional OCR through `requirements-ocr.txt` and a local Tesseract installation.
+- Deterministic summaries, file search, batch processing, and duplicate detection.
+- Question parsing with answer validation as 1, 2, 3, or 4.
+- Excel generation and PDF image extraction.
+- Files interface panel.
+
 ## Pending phases
 
-- Phase 3: PDF, Word, Excel, CSV, OCR, and batch processing.
 - Phase 4: coding agent, project workspace, and Git integration.
 - Phase 5: intelligent tasks, checkpoints, and automation.
 - Phase 6: web research, source verification, and citations.
@@ -37,7 +46,8 @@
 
 ## Known issues and limitations
 
-- Markdown rendering, attachments, OCR, documents, coding tools, web research, voice, and vision are not implemented yet.
+- Markdown rendering, attachments, coding tools, web research, voice, and vision are not implemented yet.
+- Optional OCR requires the Tesseract executable and language data; it was not run in the sandbox.
 - Small models can hallucinate and have limited Tamil/Hindi quality.
 - Real Ollama inference and model downloads have not been run in the development sandbox.
 - GPU detection currently supports Windows through PowerShell CIM.
@@ -45,13 +55,13 @@
 
 ## Test results
 
-- `python -m pytest -q`: **26 passed, 1 warning in 0.66s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **30 passed, 1 warning in 0.91s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall` and JavaScript `node --check`: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
 
 ## Next steps
 
-1. Implement and test Phase 3 document processing.
-2. On the owner's Windows computer, verify Phases 1 and 2 with Ollama and a small model approved for download.
+1. Implement and test Phase 4 coding workspace and approved Git operations.
+2. On the owner's Windows computer, verify Phases 1 through 3 with approved software and model downloads.
 3. Continue through the remaining approved phases without Kalvi Natham integration.

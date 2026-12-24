@@ -22,6 +22,7 @@
         <button data-view="history">History</button>
         <button data-view="memory">Memory</button>
         <button data-view="knowledge">Knowledge</button>
+        <button data-view="files">Files</button>
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
@@ -149,6 +150,33 @@
           <button id="knowledge-search-button" class="secondary">Search</button>
         </div>
         <div id="knowledge-list" class="card-list"></div>
+      </section>
+      <section id="view-files" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Documents</h2>
+            <p>Files stay inside the local data/documents folder. OCR is optional.</p>
+          </div>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">Relative file or folder path <input id="document-path" placeholder="note.pdf or ."></label>
+          <label class="checkbox-label"><input type="checkbox" id="document-ocr"> Enable OCR</label>
+          <div class="form-actions">
+            <button id="document-process" class="primary">Process file</button>
+            <button id="document-batch" class="secondary">Batch folder</button>
+          </div>
+          <label class="full-field">Text for summary or question parsing <textarea id="document-text" rows="5"></textarea></label>
+          <div class="form-actions">
+            <button id="document-summarize" class="secondary">Summarize text</button>
+            <button id="document-parse" class="secondary">Parse questions</button>
+          </div>
+          <label class="full-field">Search file names <input id="document-search"></label>
+          <div class="form-actions">
+            <button id="document-search-button" class="secondary">Search</button>
+          </div>
+        </div>
+        <div id="document-status" class="status-line"></div>
+        <pre id="document-result" class="document-result"></pre>
       </section>
       <section id="view-settings" class="view">
         <div class="panel-header">

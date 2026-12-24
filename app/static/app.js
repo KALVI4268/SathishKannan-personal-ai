@@ -15,6 +15,7 @@ const viewDetails = {
   history: ["History", "Locally saved conversations"],
   memory: ["Memory", "Owner-controlled long-term memory"],
   knowledge: ["Knowledge", "Local knowledge base and RAG retrieval"],
+  files: ["Files", "Local document processing and batch jobs"],
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
@@ -609,6 +610,71 @@ async function addKnowledge(event) {
   }
 }
 
+function showDocumentResult(value) {
+  byId("document-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function processDocument(batch = false) {
+  const path = byId("document-path").value.trim() || ".";
+  const payload = batch
+    ? { directory: path, ocr: byId("document-ocr").checked }
+    : { path, ocr: byId("document-ocr").checked };
+  try {
+    const response = await request(batch ? "/api/documents/batch" : "/api/documents/process", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    showDocumentResult(data);
+    if (data.text) byId("document-text").value = data.text;
+    if (batch && data.files?.length) byId("document-text").value = data.files[0].text || "";
+    setStatus("document-status", batch ? `Processed ${data.count} file(s).` : "Document processed locally.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+async function searchDocuments() {
+  try {
+    const query = byId("document-search").value.trim();
+    const response = await request(`/api/documents/search?q=${encodeURIComponent(query)}`);
+    showDocumentResult(await response.json());
+    setStatus("document-status", "File search complete.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+async function summarizeDocument() {
+  try {
+    const response = await request("/api/documents/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: byId("document-text").value }),
+    });
+    const data = await response.json();
+    showDocumentResult(data.summary);
+    setStatus("document-status", "Summary generated deterministically.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+async function parseDocumentQuestions() {
+  try {
+    const response = await request("/api/documents/parse-questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: byId("document-text").value }),
+    });
+    showDocumentResult(await response.json());
+    setStatus("document-status", "Questions parsed. Answer values are 1, 2, 3, or 4.");
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
 async function pullModel(model) {
   if (!window.confirm(`Download ${model}? This uses internet and disk space. Continue only if you approve.`)) return;
   setStatus("model-status", `Downloading ${model}...`);
@@ -706,6 +772,11 @@ function bindEvents() {
   byId("memory-export").addEventListener("click", exportMemories);
   byId("knowledge-form").addEventListener("submit", addKnowledge);
   byId("knowledge-search-button").addEventListener("click", () => loadKnowledge(byId("knowledge-search").value));
+  byId("document-process").addEventListener("click", () => processDocument(false));
+  byId("document-batch").addEventListener("click", () => processDocument(true));
+  byId("document-search-button").addEventListener("click", searchDocuments);
+  byId("document-summarize").addEventListener("click", summarizeDocument);
+  byId("document-parse").addEventListener("click", parseDocumentQuestions);
 }
 
 async function init() {

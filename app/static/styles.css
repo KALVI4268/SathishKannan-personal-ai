@@ -305,6 +305,26 @@ main {
   max-width: 520px;
 }
 
+.settings-form .checkbox-label {
+  flex-direction: row;
+  align-items: center;
+}
+
+.settings-form .checkbox-label input {
+  width: auto;
+}
+
+.document-result {
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+
 .input-row {
   display: flex;
   gap: 10px;

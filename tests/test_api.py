@@ -6,12 +6,14 @@ from fastapi.testclient import TestClient
 from app import main
 from app.config import SettingsStore
 from app.database import Database
+from app.documents import DocumentService
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "settings_store", SettingsStore(tmp_path / "settings.json"))
     monkeypatch.setattr(main, "database", Database(tmp_path / "personal_ai.db"))
+    monkeypatch.setattr(main, "document_service", DocumentService(tmp_path / "documents"))
     monkeypatch.setattr(main, "DATA_DIR", tmp_path / "data")
     with TestClient(main.app) as test_client:
         yield test_client
@@ -158,3 +160,27 @@ def test_chat_persists_conversation_and_uses_rag(client, monkeypatch):
     messages = client.get(f"/api/conversations/{conversation_id}/messages").json()
     assert [message["role"] for message in messages] == ["user", "assistant"]
     assert messages[1]["content"] == "Vanakkam"
+
+
+def test_document_api(client):
+    root = main.document_service.root
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "note.txt").write_text("First sentence. Second sentence.", encoding="utf-8")
+    processed = client.post("/api/documents/process", json={"path": "note.txt"})
+    assert processed.status_code == 200
+    assert processed.json()["text"] == "First sentence. Second sentence."
+    assert client.get("/api/documents/search?q=note").json() == ["note.txt"]
+    summary = client.post("/api/documents/summarize", json={"text": "One sentence. Two sentences."})
+    assert summary.status_code == 200
+    assert summary.json()["summary"]
+    questions = client.post(
+        "/api/documents/parse-questions",
+        json={"text": "1. Question?\nA) One\nB) Two\nC) Three\nD) Four\nAnswer: B"},
+    )
+    assert questions.json()["rows"][0][-1] == "2"
+    excel = client.post(
+        "/api/documents/excel",
+        json={"rows": questions.json()["rows"], "output_name": "questions.xlsx", "question_format": True},
+    )
+    assert excel.status_code == 200
+    assert (root / "questions.xlsx").exists()

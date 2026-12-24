@@ -76,3 +76,33 @@ class KnowledgeUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     content: str | None = Field(default=None, min_length=1, max_length=20000)
     source: str | None = Field(default=None, max_length=500)
+
+
+class DocumentProcessRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    ocr: bool = False
+
+
+class DocumentBatchRequest(BaseModel):
+    directory: str = Field(default=".", max_length=500)
+    extensions: list[str] | None = None
+    ocr: bool = False
+
+
+class DocumentSummarizeRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200000)
+    max_sentences: int = Field(default=3, ge=1, le=10)
+
+
+class DocumentQuestionsRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200000)
+
+
+class ExcelRequest(BaseModel):
+    rows: list[list[str]] = Field(min_length=1)
+    output_name: str = Field(min_length=1, max_length=200)
+    question_format: bool = False
+
+
+class DocumentImagesRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)

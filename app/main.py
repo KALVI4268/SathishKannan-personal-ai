@@ -8,13 +8,20 @@ from fastapi.staticfiles import StaticFiles
 
 from app import ollama
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import DATA_DIR, DB_PATH, SETTINGS_PATH, SettingsStore
+from app.config import DATA_DIR, DB_PATH, DOCUMENT_DIR, SETTINGS_PATH, SettingsStore
 from app.database import Database
+from app.documents import DocumentService
 from app.hardware import detect_hardware
 from app.schemas import (
     AppSettings,
     ChatRequest,
     ConversationCreate,
+    DocumentBatchRequest,
+    DocumentImagesRequest,
+    DocumentProcessRequest,
+    DocumentQuestionsRequest,
+    DocumentSummarizeRequest,
+    ExcelRequest,
     KnowledgeCreate,
     KnowledgeUpdate,
     MemoryCreate,
@@ -22,9 +29,10 @@ from app.schemas import (
     ModelAction,
 )
 
-app = FastAPI(title="Sathish AI", version="0.2.0")
+app = FastAPI(title="Sathish AI", version="0.3.0")
 settings_store = SettingsStore(SETTINGS_PATH)
 database = Database(DB_PATH)
+document_service = DocumentService(DOCUMENT_DIR)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MINIMUM_RAM_GB = {
@@ -210,6 +218,65 @@ def delete_knowledge(knowledge_id: int) -> dict:
 @app.get("/api/retrieve")
 def retrieve(q: str, limit: int = 3) -> list[dict]:
     return database.retrieve_context(q, max(1, min(limit, 10)))
+
+
+def document_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.post("/api/documents/process")
+def process_document(payload: DocumentProcessRequest) -> dict:
+    try:
+        return document_service.process(payload.path, payload.ocr)
+    except Exception as error:
+        raise document_error(error)
+
+
+@app.post("/api/documents/batch")
+def batch_documents(payload: DocumentBatchRequest) -> dict:
+    try:
+        return document_service.batch(payload.directory, payload.extensions, payload.ocr)
+    except Exception as error:
+        raise document_error(error)
+
+
+@app.get("/api/documents/search")
+def search_documents(q: str = "", extensions: str = "") -> list[str]:
+    try:
+        extension_list = [item.strip() for item in extensions.split(",") if item.strip()]
+        return document_service.search(q, extension_list or None)
+    except Exception as error:
+        raise document_error(error)
+
+
+@app.post("/api/documents/summarize")
+def summarize_document(payload: DocumentSummarizeRequest) -> dict:
+    return {"summary": document_service.summarize(payload.text, payload.max_sentences)}
+
+
+@app.post("/api/documents/parse-questions")
+def parse_questions(payload: DocumentQuestionsRequest) -> dict:
+    try:
+        return {"rows": document_service.parse_questions(payload.text)}
+    except Exception as error:
+        raise document_error(error)
+
+
+@app.post("/api/documents/excel")
+def create_excel(payload: ExcelRequest) -> dict:
+    try:
+        return {"path": document_service.write_excel(payload.rows, payload.output_name, payload.question_format)}
+    except Exception as error:
+        raise document_error(error)
+
+
+@app.post("/api/documents/extract-images")
+def extract_images(payload: DocumentImagesRequest) -> dict:
+    try:
+        return {"files": document_service.extract_images(payload.path)}
+    except Exception as error:
+        raise document_error(error)
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:

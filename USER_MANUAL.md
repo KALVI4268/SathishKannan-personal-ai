@@ -39,6 +39,10 @@ The catalog contains small quantized models supported by Ollama. The application
 
 Do not download large models on an 8 GB computer. If responses become slow or the computer slows down, use a smaller model, reduce the context length, close other applications, or stop generation.
 
+## Documents
+
+Place files in `data/documents` and open **Files**. Use a relative path such as `note.pdf` or `.` for a batch folder. OCR is optional and requires the separate OCR dependencies and Tesseract. Summaries and question parsing run locally. Question answers must be 1, 2, 3, or 4.
+
 ## Settings
 
 Settings are saved in `data/settings.json`.

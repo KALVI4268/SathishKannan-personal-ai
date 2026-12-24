@@ -1,16 +1,17 @@
 # SathishKannan Personal AI
 
-A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 and 2 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, and lightweight RAG retrieval.
+A private, local-first personal AI platform for owner Sathish Kannan. Phases 1 through 3 provide hardware detection, offline chat, local Ollama inference, model management, persistent conversations, personal memory, a knowledge base, lightweight RAG retrieval, and restricted document processing.
 
 ## Architecture
 
-Phase 1 uses:
+The application uses:
 
 - Python 3.10+ and FastAPI for a local backend.
 - A lightweight HTML, CSS, and JavaScript interface with no external CDN dependencies.
 - Ollama on `127.0.0.1:11434` for CPU inference with quantized GGUF models.
 - Local JSON storage for settings in `data/settings.json`.
 - SQLite storage for conversations, messages, memories, and knowledge in `data/personal_ai.db`.
+- Restricted document storage in `data/documents`.
 - Loopback-only access on `127.0.0.1:8765`.
 
 The application does not call a commercial chat API. Ollama and the selected model must be installed before offline conversation works. Model downloads require explicit confirmation.
@@ -55,12 +56,13 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 - **History:** open or delete locally saved conversations.
 - **Memory:** add, edit, search, delete, and export personal memory.
 - **Knowledge:** add, edit, search, and delete local knowledge items.
+- **Files:** process documents, run restricted batch jobs, search files, summarize text, and parse questions.
 - **Models:** review installed models and the hardware-aware catalog. Download and delete actions require confirmation.
 - **Settings:** customize the AI name, owner name, language, default model, context length, mode, response length, personality, and system instructions.
 - **Hardware:** inspect detected RAM, CPU, GPU, disk, and recommendations.
 - **New Chat:** starts a new conversation. Saved conversations are available in **History**.
 
-Supported prompt modes are Fast, Balanced, Deep Thinking, Research, Coding, and Agent planning. Agent mode only produces plans in Phase 1; it has no execution tools.
+Supported prompt modes are Fast, Balanced, Deep Thinking, Research, Coding, and Agent planning. Agent mode produces plans; execution tools require their phases and owner approval.
 
 ## Offline operation
 
@@ -74,6 +76,7 @@ app/
   catalog.py           Model catalog and hardware recommendations
   config.py            Local settings storage
   database.py          SQLite conversations, memories, and knowledge
+  documents.py         Restricted document processing and Excel output
   search.py            Unicode-aware lightweight retrieval
   hardware.py          RAM, CPU, GPU, and disk detection
   ollama.py            Ollama API client and streaming
@@ -86,6 +89,7 @@ scripts/
 tests/                 Automated tests
 config.example.json    Configuration template
 requirements.txt       Runtime dependencies
+requirements-ocr.txt   Optional OCR dependencies
 DEVELOPMENT_STATUS.md  Phase status and known issues
 USER_MANUAL.md         End-user guide
 SECURITY.md            Privacy and safety controls
@@ -113,11 +117,11 @@ Back up the `data/` folder to preserve settings, conversations, memories, and kn
 
 ## Security and licenses
 
-See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Phase 1 has no file access, terminal execution, web research, or autonomous tools. Model output must always be treated as untrusted text.
+See [SECURITY.md](SECURITY.md) and [LICENSES.md](LICENSES.md). Document access is restricted to `data/documents`; terminal execution and web research remain disabled until their phases. Model output must always be treated as untrusted text.
 
 ## Current limitations
 
 - Advanced semantic search and automatic learning improvements are still planned.
-- No document, OCR, coding-agent, web-research, voice, or vision modules yet.
+- Optional OCR requires Tesseract and language data. Coding-agent, web-research, voice, and vision modules are still pending.
 - Small models can produce incorrect answers, especially in Tamil.
 - Real model inference has not been verified in the development sandbox; see `DEVELOPMENT_STATUS.md`.
