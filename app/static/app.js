@@ -105,6 +105,7 @@ function showWelcome() {
   welcome.append(
     makeElement("h2", "", `Welcome, ${state.settings?.owner_name || "Sathish"}`),
     makeElement("p", "", "Start a private conversation with a model running on this computer."),
+    makeElement("p", "", "Chat commands: /image <prompt> to generate an image, /math <latex> to render a formula."),
     makeElement("p", "", "Install Ollama and a small model from the Models page before sending a message."),
   );
   container.append(welcome);
@@ -148,6 +149,7 @@ function renderMarkdown(value) {
       return `@@MATH${index}@@`;
     });
   let html = escapeHtml(source);
+  html = html.replace(/!\[([^\]]*)\](\/api\/[^\s)]+)\)/g, '<img alt="$1" src="$2" style="max-width:100%;border-radius:8px">');
   html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   html = html.replace(/\*([^*]+)\*/g, "<em>$1</em>");
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
@@ -465,11 +467,78 @@ async function ensureConversation(content) {
   await loadConversations();
 }
 
+function parseChatCommand(content) {
+  const match = content.match(/^\/(image|img|math)\s+([\s\S]+)$/);
+  if (!match) return null;
+  return { type: match[1] === "math" ? "math" : "image", argument: match[2].trim() };
+}
+
+async function appendConversationMessage(role, content) {
+  if (!state.currentConversationId) return;
+  await request(`/api/conversations/${state.currentConversationId}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role, content }),
+  });
+}
+
+async function runChatCommand(command) {
+  if (state.streaming) return;
+  const input = byId("message-input");
+  let provider = "local";
+  if (command.type === "image" && state.settings?.image_external_enabled) {
+    provider = "external";
+    if (!window.confirm("External AI image generation is enabled. The prompt will be sent to an external service. Allow this?")) {
+      setStatus("chat-status", "Image generation cancelled.");
+      return;
+    }
+  }
+  state.streaming = true;
+  byId("send-button").disabled = true;
+  try {
+    const userContent = `/${command.type} ${command.argument}`;
+    await ensureConversation(userContent);
+    state.messages.push({ role: "user", content: userContent });
+    appendMessage("user", userContent);
+    input.value = "";
+    await appendConversationMessage("user", userContent);
+    let assistantContent;
+    if (command.type === "math") {
+      assistantContent = `$$${command.argument}$$`;
+      setStatus("chat-status", "LaTeX rendered in this chat.");
+    } else {
+      setStatus("chat-status", "Generating image...");
+      const response = await request("/api/media/image/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: command.argument, provider, confirm: provider === "external" }),
+      });
+      const result = await response.json();
+      assistantContent = `![${command.argument}](/api/media/images/${result.name})`;
+      setStatus("chat-status", "Image generated and saved in this chat.");
+    }
+    state.messages.push({ role: "assistant", content: assistantContent });
+    appendMessage("assistant", assistantContent);
+    await appendConversationMessage("assistant", assistantContent);
+  } catch (error) {
+    setStatus("chat-status", error.message, true);
+  } finally {
+    state.streaming = false;
+    byId("send-button").disabled = false;
+    input.focus();
+  }
+}
+
 async function sendMessage() {
   if (state.streaming) return;
   const input = byId("message-input");
   const content = input.value.trim();
   if (!content) return;
+  const command = parseChatCommand(content);
+  if (command) {
+    await runChatCommand(command);
+    return;
+  }
   const model = byId("model-select").value;
   if (!model) {
     setStatus("chat-status", "Install a model from the Models page first.", true);

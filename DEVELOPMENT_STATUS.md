@@ -140,6 +140,11 @@
 - PDF embedded images can be extracted and viewed in a local gallery through a validated image-serving endpoint that blocks path escapes and non-image files.
 - Exam PDF question extraction with answers: `Q.n`/`Ans`/option formats are parsed, and correct options are detected from green text colors through pdfplumber. Verified on a real RRB NTPC paper: 97 of 100 questions extracted with answers, 3 image-based questions skipped, and spot-checked answers matched the mathematics.
 
+### Chat-integrated tools
+
+- Chat commands: `/image <prompt>` generates an image and shows it inside the conversation, and `/math <latex>` renders KaTeX inside the conversation.
+- Commands persist to the conversation through a new messages append endpoint, and assistant messages support safe local `/api/` image markdown.
+
 ## Remaining work
 
 - Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
@@ -160,7 +165,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **109 passed, 1 warning in 4.61s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **110 passed, 1 warning**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.

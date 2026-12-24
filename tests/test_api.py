@@ -318,3 +318,29 @@ def test_extracted_image_serving(client, monkeypatch, tmp_path):
     assert blocked.status_code == 400
     wrong_type = client.get("/api/documents/extracted-image", params={"path": "extracted/book/1_pic.txt"})
     assert wrong_type.status_code == 400
+
+
+def test_append_conversation_message(client):
+    created = client.post("/api/conversations", json={"title": "commands"}).json()
+    conversation_id = created["id"]
+    response = client.post(
+        f"/api/conversations/{conversation_id}/messages",
+        json={"role": "user", "content": "/image a beach"},
+    )
+    assert response.status_code == 201
+    assistant = client.post(
+        f"/api/conversations/{conversation_id}/messages",
+        json={"role": "assistant", "content": "![beach](/api/media/images/image_1.png)"},
+    )
+    assert assistant.status_code == 201
+    messages = client.get(f"/api/conversations/{conversation_id}/messages").json()
+    assert [message["content"] for message in messages] == [
+        "/image a beach",
+        "![beach](/api/media/images/image_1.png)",
+    ]
+    invalid = client.post(
+        f"/api/conversations/{conversation_id}/messages", json={"role": "system", "content": "x"}
+    )
+    assert invalid.status_code == 422
+    missing = client.post("/api/conversations/999/messages", json={"role": "user", "content": "hi"})
+    assert missing.status_code == 404
