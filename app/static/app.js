@@ -18,6 +18,7 @@ const viewDetails = {
   files: ["Files", "Local document processing and batch jobs"],
   coding: ["Coding", "Restricted workspace, diffs, backups, and approved commands"],
   tasks: ["Tasks", "Approved task steps, checkpoints, and schedules"],
+  research: ["Research", "Public web sources, verification, and citations"],
   models: ["Models", "Install, recommend, and remove local models"],
   settings: ["Settings", "Identity, language, and inference preferences"],
   hardware: ["Hardware", "Detected resources and safe model choices"],
@@ -902,6 +903,27 @@ async function automationAction(action) {
   }
 }
 
+function showResearchResult(value) {
+  byId("research-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+async function runResearch(fetchOnly = false) {
+  const payload = fetchOnly
+    ? { url: byId("research-url").value.trim() }
+    : { query: byId("research-query").value.trim() };
+  try {
+    const response = await request(fetchOnly ? "/api/research/fetch" : "/api/research/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    showResearchResult(await response.json());
+    setStatus("research-status", fetchOnly ? "Public page fetched." : "Research completed with citations.");
+  } catch (error) {
+    setStatus("research-status", error.message, true);
+  }
+}
+
 async function pullModel(model) {
   if (!window.confirm(`Download ${model}? This uses internet and disk space. Continue only if you approve.`)) return;
   setStatus("model-status", `Downloading ${model}...`);
@@ -1016,6 +1038,8 @@ function bindEvents() {
   byId("automation-due").addEventListener("click", () => automationAction("run-due"));
   byId("automation-start").addEventListener("click", () => automationAction("start"));
   byId("automation-stop").addEventListener("click", () => automationAction("stop"));
+  byId("research-run").addEventListener("click", () => runResearch(false));
+  byId("research-fetch").addEventListener("click", () => runResearch(true));
 }
 
 async function init() {

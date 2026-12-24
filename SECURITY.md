@@ -13,7 +13,9 @@
 - Document access is restricted to `data/documents`.
 - Coding writes and deletes require confirmation and backups; restricted paths include `.git`, `.venv`, `data`, and dependency caches.
 - Commands require confirmation and an allowlist; shell operators and Git writes are blocked.
-- Web research and autonomous tools remain disabled until their phases.
+- Research is read-only and limited to public HTTP/HTTPS pages; private, loopback, link-local, reserved, and multicast addresses are blocked.
+- Webpage content is untrusted and is never executed or sent to private memory without approval.
+- Autonomous tools remain disabled until their phases.
 - Model output is treated as untrusted text and is never executed.
 
 ## Safe use

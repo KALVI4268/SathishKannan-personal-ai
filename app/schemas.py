@@ -150,3 +150,11 @@ class ScheduleCreateRequest(BaseModel):
     interval_seconds: int = Field(default=3600, ge=30, le=86400)
     auto_approved: bool = False
     confirm: bool = False
+
+
+class ResearchQueryRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+
+
+class ResearchUrlRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)

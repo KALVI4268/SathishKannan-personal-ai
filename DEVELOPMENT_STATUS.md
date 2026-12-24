@@ -51,17 +51,23 @@
 - Owner-approved schedules with visible status and start/stop/run-due controls.
 - Tasks and Automation interface panel.
 
+### Phase 6: web research
+
+- Public HTTP/HTTPS research with SSRF and private-network blocking.
+- Redirect validation, page-size limits, and untrusted-content handling.
+- Source titles, URLs, retrieval times, publication-date reporting, and verification labels.
+- Extractive summaries with AI-generated-analysis disclaimers.
+- Research interface panel.
+
 ## Pending phases
 
-- Phase 6: web research, source verification, and citations.
-- Phase 6: web research, source verification, and citations.
 - Phase 7: excluded by owner; Kalvi Natham integration will be handled separately.
 - Phase 8: optional voice, vision, and multilingual enhancements.
 - Phase 9: model evaluation, fine-tuning research, and research + owner-approval self-improvement.
 
 ## Known issues and limitations
 
-- Markdown rendering, attachments, web research, voice, and vision are not implemented yet.
+- Markdown rendering, attachments, voice, and vision are not implemented yet.
 - Optional OCR requires the Tesseract executable and language data; it was not run in the sandbox.
 - Small models can hallucinate and have limited Tamil/Hindi quality.
 - Real Ollama inference and model downloads have not been run in the development sandbox.
@@ -70,13 +76,13 @@
 
 ## Test results
 
-- `python -m pytest -q`: **38 passed, 1 warning in 1.62s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **41 passed, 1 warning in 1.61s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall` and JavaScript `node --check`: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
 
 ## Next steps
 
-1. Implement and test Phase 6 web research and citations.
-2. On the owner's Windows computer, verify Phases 1 through 5 with approved software and model downloads.
+1. Implement and test Phase 8 optional voice and vision modules.
+2. On the owner's Windows computer, verify Phases 1 through 6 with approved software and model downloads.
 3. Continue through the remaining approved phases without Kalvi Natham integration.

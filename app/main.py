@@ -14,6 +14,7 @@ from app.coding import CodingService
 from app.database import Database
 from app.documents import DocumentService
 from app.hardware import detect_hardware
+from app.research import ResearchService
 from app.tasks import AutomationService, TaskService
 from app.schemas import (
     AppSettings,
@@ -30,6 +31,8 @@ from app.schemas import (
     MemoryCreate,
     MemoryUpdate,
     ModelAction,
+    ResearchQueryRequest,
+    ResearchUrlRequest,
     ScheduleCreateRequest,
     TaskCreateRequest,
     TaskRunRequest,
@@ -47,13 +50,14 @@ async def lifespan(app: FastAPI):
     automation_service.stop()
 
 
-app = FastAPI(title="Sathish AI", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="Sathish AI", version="0.6.0", lifespan=lifespan)
 settings_store = SettingsStore(SETTINGS_PATH)
 database = Database(DB_PATH)
 document_service = DocumentService(DOCUMENT_DIR)
 coding_service = CodingService(BASE_DIR, BACKUP_DIR)
 task_service = TaskService(TASK_DB_PATH, coding_service)
 automation_service = AutomationService(task_service)
+research_service = ResearchService()
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 MINIMUM_RAM_GB = {
@@ -465,6 +469,34 @@ def start_automation_now() -> dict:
 def stop_automation_now() -> dict:
     automation_service.stop()
     return {"status": "stopped"}
+
+
+def research_error(error: Exception) -> HTTPException:
+    return HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/api/research/search")
+async def research_search(payload: ResearchQueryRequest) -> list[dict]:
+    try:
+        return await research_service.search(payload.query.strip())
+    except Exception as error:
+        raise research_error(error)
+
+
+@app.post("/api/research/fetch")
+async def research_fetch(payload: ResearchUrlRequest) -> dict:
+    try:
+        return await research_service.fetch_page(payload.url.strip())
+    except Exception as error:
+        raise research_error(error)
+
+
+@app.post("/api/research/run")
+async def research_run(payload: ResearchQueryRequest) -> dict:
+    try:
+        return await research_service.run_research(payload.query.strip())
+    except Exception as error:
+        raise research_error(error)
 
 
 def build_system_prompt(settings: AppSettings, mode: str) -> str:

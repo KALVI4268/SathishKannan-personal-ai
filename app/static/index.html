@@ -25,6 +25,7 @@
         <button data-view="files">Files</button>
         <button data-view="coding">Coding</button>
         <button data-view="tasks">Tasks</button>
+        <button data-view="research">Research</button>
         <button data-view="models">Models</button>
         <button data-view="settings">Settings</button>
         <button data-view="hardware">Hardware</button>
@@ -237,6 +238,22 @@
         <div id="schedule-list" class="card-list"></div>
         <h3>Logs</h3>
         <pre id="task-logs" class="document-result"></pre>
+      </section>
+      <section id="view-research" class="view">
+        <div class="panel-header">
+          <div>
+            <h2>Web research</h2>
+            <p>Public pages only. Private networks, local files, credentials, and memory are never sent.</p>
+          </div>
+        </div>
+        <div class="settings-form">
+          <label class="full-field">Research query <input id="research-query"></label>
+          <div class="form-actions full-field"><button id="research-run" class="primary">Run research</button></div>
+          <label class="full-field">Public page URL <input id="research-url" placeholder="https://example.com"></label>
+          <div class="form-actions full-field"><button id="research-fetch" class="secondary">Fetch page</button></div>
+        </div>
+        <div id="research-status" class="status-line"></div>
+        <pre id="research-result" class="document-result"></pre>
       </section>
       <section id="view-settings" class="view">
         <div class="panel-header">

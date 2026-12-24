@@ -51,6 +51,10 @@ Open **Coding** and enter a restricted source path. Use **Preview diff** before 
 
 Open **Tasks** to create a plan. Each step requires your approval and saves a checkpoint. Pause, resume, retry, or cancel anytime. Schedules only run commands you explicitly approved; the laptop and application must be running for scheduled work.
 
+## Web research
+
+Open **Research** and enter a query or public URL. The module blocks private and local networks and never sends private files, credentials, or memory. Sources include retrieval time and verification labels. Summaries are AI-generated and important claims still need independent verification.
+
 ## Settings
 
 Settings are saved in `data/settings.json`.
