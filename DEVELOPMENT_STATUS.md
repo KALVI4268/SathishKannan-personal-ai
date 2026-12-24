@@ -9,6 +9,8 @@
 - Local FastAPI backend bound to loopback.
 - Ollama connectivity, installed-model listing, streaming chat, confirmed pulls, and confirmed deletes.
 - Offline HTML/CSS/JavaScript chat interface with streaming responses and stop control.
+- Safe Markdown rendering for assistant messages with HTML escaping.
+- Copy response button for assistant messages.
 - Fast, Balanced, Deep Thinking, Research, Coding, and Agent planning prompt modes.
 - Configurable AI identity, language, model, context, response length, personality, and system instructions.
 - Local settings persistence in `data/settings.json`.
@@ -90,8 +92,8 @@
 
 ## Test results
 
-- `python -m pytest -q`: **51 passed, 1 warning in 1.83s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
-- Python `compileall` and JavaScript `node --check`: passed.
+- `python -m pytest -q`: **51 passed, 1 warning in 2.54s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
 
