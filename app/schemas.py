@@ -194,6 +194,17 @@ class VoiceCommandRequest(BaseModel):
     confirm: bool = False
 
 
+class GitCommitRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=500)
+    paths: list[str] = Field(min_length=1, max_length=100)
+    confirm: bool = False
+
+
+class GitBranchRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    confirm: bool = False
+
+
 class EvaluationRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     examples: list[dict] = Field(min_length=1, max_length=1000)

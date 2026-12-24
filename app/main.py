@@ -17,6 +17,7 @@ from app.database import Database
 from app.documents import MAX_FILE_BYTES, DocumentService
 from app.evaluation import EvaluationService
 from app.hardware import detect_hardware
+from app.git_service import GitService
 from app.improvement import ImprovementLoopRunner, ImprovementLoopService
 from app.media import MediaService
 from app.planner import TaskPlanner
@@ -34,6 +35,8 @@ from app.schemas import (
     DocumentProcessRequest,
     DocumentQuestionsRequest,
     DocumentSummarizeRequest,
+    GitBranchRequest,
+    GitCommitRequest,
     ExcelRequest,
     KnowledgeCreate,
     KnowledgeUpdate,
@@ -79,6 +82,7 @@ settings_store = SettingsStore(SETTINGS_PATH)
 database = Database(DB_PATH)
 document_service = DocumentService(DOCUMENT_DIR)
 coding_service = CodingService(BASE_DIR, BACKUP_DIR)
+git_service = GitService(BASE_DIR)
 task_service = TaskService(TASK_DB_PATH, coding_service)
 task_planner = TaskPlanner()
 automation_service = AutomationService(task_service)
@@ -434,6 +438,51 @@ def workspace_command(payload: WorkspaceCommandRequest) -> dict:
         return coding_service.run_command(payload.command, payload.confirm)
     except Exception as error:
         raise coding_error(error)
+
+
+def git_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.get("/api/git/status")
+def git_status() -> dict:
+    try:
+        return git_service.status()
+    except Exception as error:
+        raise git_error(error)
+
+
+@app.get("/api/git/diff")
+def git_diff() -> dict:
+    try:
+        return {"diff": git_service.diff_stat()}
+    except Exception as error:
+        raise git_error(error)
+
+
+@app.get("/api/git/log")
+def git_log() -> list[str]:
+    try:
+        return git_service.log()
+    except Exception as error:
+        raise git_error(error)
+
+
+@app.post("/api/git/branch")
+def git_branch(payload: GitBranchRequest) -> dict:
+    try:
+        return git_service.create_branch(payload.name, payload.confirm)
+    except Exception as error:
+        raise git_error(error)
+
+
+@app.post("/api/git/commit")
+def git_commit(payload: GitCommitRequest) -> dict:
+    try:
+        return git_service.commit(payload.message, payload.paths, payload.confirm)
+    except Exception as error:
+        raise git_error(error)
 
 
 def task_error(error: Exception) -> HTTPException:
