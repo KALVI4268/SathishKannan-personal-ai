@@ -159,6 +159,11 @@
 - The sidebar is more compact, and a search box with a magnifier icon filters menu items instantly, including group labels.
 - Dark mode and collapse controls are compact icon buttons at the top of the sidebar, with the theme icon reflecting the current mode; only the Ollama status remains in the footer.
 
+### Voice typing in chat
+
+- A microphone icon button in the chat composer starts browser speech recognition, converts speech to text directly into the message input, and supports Tamil, English, and Hindi with a language selector that follows the configured app language.
+- Send and stop controls are icon buttons, and the recording state is highlighted; browsers without speech recognition fall back to guidance for Chrome/Edge or the offline Vosk transcription in the Media panel.
+
 ## Remaining work
 
 - Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
