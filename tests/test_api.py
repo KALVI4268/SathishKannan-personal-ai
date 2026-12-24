@@ -303,3 +303,18 @@ def test_task_plan_api(client):
     research = client.post("/api/tasks/plan", json={"title": "Web research", "objective": "search"})
     assert research.status_code == 201
     assert all(step["action"] == "manual" for step in research.json()["steps"])
+
+
+def test_extracted_image_serving(client, monkeypatch, tmp_path):
+    documents = tmp_path / "documents"
+    extracted = documents / "extracted" / "book"
+    extracted.mkdir(parents=True)
+    (extracted / "1_pic.png").write_bytes(b"\x89PNG fake")
+    monkeypatch.setattr(main, "DOCUMENT_DIR", documents)
+    response = client.get("/api/documents/extracted-image", params={"path": "extracted/book/1_pic.png"})
+    assert response.status_code == 200
+    assert response.content == b"\x89PNG fake"
+    blocked = client.get("/api/documents/extracted-image", params={"path": "../secret.png"})
+    assert blocked.status_code == 400
+    wrong_type = client.get("/api/documents/extracted-image", params={"path": "extracted/book/1_pic.txt"})
+    assert wrong_type.status_code == 400
