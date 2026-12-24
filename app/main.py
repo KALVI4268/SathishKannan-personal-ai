@@ -18,6 +18,7 @@ from app.documents import MAX_FILE_BYTES, DocumentService
 from app.evaluation import EvaluationService
 from app.hardware import detect_hardware
 from app.media import MediaService
+from app.planner import TaskPlanner
 from app.research import ResearchService
 from app.tasks import AutomationService, TaskService
 from app.schemas import (
@@ -48,6 +49,7 @@ from app.schemas import (
     ResearchUrlRequest,
     ScheduleCreateRequest,
     TaskCreateRequest,
+    TaskPlanRequest,
     TaskRunRequest,
     WorkspaceCommandRequest,
     WorkspaceDeleteRequest,
@@ -71,6 +73,7 @@ database = Database(DB_PATH)
 document_service = DocumentService(DOCUMENT_DIR)
 coding_service = CodingService(BASE_DIR, BACKUP_DIR)
 task_service = TaskService(TASK_DB_PATH, coding_service)
+task_planner = TaskPlanner()
 automation_service = AutomationService(task_service)
 research_service = ResearchService()
 media_service = MediaService(MEDIA_DIR)
@@ -413,6 +416,12 @@ def task_error(error: Exception) -> HTTPException:
 @app.post("/api/tasks", status_code=201)
 def create_task(payload: TaskCreateRequest) -> dict:
     return task_service.create_task(payload.title.strip(), payload.steps)
+
+
+@app.post("/api/tasks/plan", status_code=201)
+def plan_task(payload: TaskPlanRequest) -> dict:
+    steps = task_planner.plan(payload.title.strip(), payload.objective.strip())
+    return task_service.create_task(payload.title.strip(), steps)
 
 
 @app.get("/api/tasks")

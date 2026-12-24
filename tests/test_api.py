@@ -294,3 +294,12 @@ def test_backup_security_and_activity_api(client):
     assert client.post(f"/api/backups/{filename}/restore", json={"filename": filename, "confirm": True}).status_code == 200
     activities = client.get("/api/activity").json()
     assert any(item["action"].startswith("GET /api/") for item in activities)
+
+
+def test_task_plan_api(client):
+    response = client.post("/api/tasks/plan", json={"title": "Run tests", "objective": "pytest"})
+    assert response.status_code == 201
+    assert response.json()["steps"][0]["action"] == "command"
+    research = client.post("/api/tasks/plan", json={"title": "Web research", "objective": "search"})
+    assert research.status_code == 201
+    assert all(step["action"] == "manual" for step in research.json()["steps"])

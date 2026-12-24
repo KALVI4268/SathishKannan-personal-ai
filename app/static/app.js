@@ -932,6 +932,24 @@ async function loadTaskDashboard() {
   }
 }
 
+async function autoPlanTask(event) {
+  event.preventDefault();
+  try {
+    await request("/api/tasks/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: byId("task-title").value.trim(),
+        objective: byId("task-objective").value.trim(),
+      }),
+    });
+    setStatus("task-status", "Task plan created. Each step still requires approval.");
+    await loadTaskDashboard();
+  } catch (error) {
+    setStatus("task-status", error.message, true);
+  }
+}
+
 async function createTask(event) {
   event.preventDefault();
   try {
@@ -1300,6 +1318,7 @@ function bindEvents() {
   byId("workspace-run").addEventListener("click", workspaceCommand);
   byId("task-refresh").addEventListener("click", loadTaskDashboard);
   byId("task-form").addEventListener("submit", createTask);
+  byId("task-autoplan").addEventListener("click", autoPlanTask);
   byId("schedule-form").addEventListener("submit", createSchedule);
   byId("automation-due").addEventListener("click", () => automationAction("run-due"));
   byId("automation-start").addEventListener("click", () => automationAction("start"));

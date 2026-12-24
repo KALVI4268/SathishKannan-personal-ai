@@ -223,8 +223,9 @@
         </div>
         <form id="task-form" class="settings-form">
           <label class="full-field">Task title <input id="task-title" required></label>
+          <label class="full-field">Objective <input id="task-objective" placeholder="Run tests, research, or backup"></label>
           <label class="full-field">Steps JSON <textarea id="task-steps" rows="4">[{"action":"manual","description":"Review"}]</textarea></label>
-          <div class="form-actions full-field"><button type="submit" class="primary">Create task</button><span id="task-status" class="status-line"></span></div>
+          <div class="form-actions full-field"><button type="button" id="task-autoplan" class="secondary">Auto plan</button><button type="submit" class="primary">Create task</button><span id="task-status" class="status-line"></span></div>
         </form>
         <div id="task-list" class="card-list"></div>
         <h3>Schedules</h3>
