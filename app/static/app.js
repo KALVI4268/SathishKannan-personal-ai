@@ -1023,6 +1023,97 @@ async function runResearch(fetchOnly = false) {
   }
 }
 
+async function loadResearchDashboard() {
+  try {
+    const [schedulesResponse, reportsResponse] = await Promise.all([
+      request("/api/research/schedules"),
+      request("/api/research/reports"),
+    ]);
+    const schedules = await schedulesResponse.json();
+    const reports = await reportsResponse.json();
+    const scheduleContainer = byId("research-schedule-list");
+    scheduleContainer.replaceChildren();
+    for (const schedule of schedules) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", schedule.name));
+      card.append(makeElement("p", "", `${schedule.query} · every ${schedule.interval_seconds}s · last run: ${schedule.last_run || "never"}`));
+      const actions = makeElement("div", "card-actions");
+      const run = makeElement("button", "primary", "Run now");
+      run.addEventListener("click", async () => {
+        try {
+          const response = await request(`/api/research/schedules/${schedule.id}/run`, { method: "POST" });
+          const result = await response.json();
+          setStatus("research-status", result.status === "completed" ? `Report saved: ${result.report}` : `Research failed: ${result.error}`, result.status !== "completed");
+          await loadResearchDashboard();
+        } catch (error) {
+          setStatus("research-status", error.message, true);
+        }
+      });
+      actions.append(run);
+      const remove = makeElement("button", "danger", "Delete");
+      remove.addEventListener("click", async () => {
+        try {
+          await request(`/api/research/schedules/${schedule.id}`, { method: "DELETE" });
+          await loadResearchDashboard();
+        } catch (error) {
+          setStatus("research-status", error.message, true);
+        }
+      });
+      actions.append(remove);
+      card.append(actions);
+      scheduleContainer.append(card);
+    }
+    const reportContainer = byId("research-report-list");
+    reportContainer.replaceChildren();
+    for (const report of reports) {
+      const card = makeElement("div", "card");
+      card.append(makeElement("h4", "", report.name));
+      const view = makeElement("button", "secondary", "View report");
+      view.addEventListener("click", async () => {
+        try {
+          const response = await request(`/api/research/reports/${report.name}`);
+          showResearchResult(await response.text());
+          setStatus("research-status", "Report loaded from local storage.");
+        } catch (error) {
+          setStatus("research-status", error.message, true);
+        }
+      });
+      card.append(view);
+      reportContainer.append(card);
+    }
+    if (!schedules.length) {
+      scheduleContainer.append(makeElement("p", "", "No scheduled research yet."));
+    }
+    if (!reports.length) {
+      reportContainer.append(makeElement("p", "", "No saved reports yet. Reports appear here after a research run."));
+    }
+  } catch (error) {
+    setStatus("research-status", error.message, true);
+  }
+}
+
+async function createResearchSchedule(event) {
+  event.preventDefault();
+  if (!window.confirm("Allow this research query to run automatically on a schedule? Only public web pages are fetched and reports stay local.")) return;
+  try {
+    await request("/api/research/schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: byId("research-schedule-name").value.trim(),
+        query: byId("research-schedule-query").value.trim(),
+        interval_seconds: Number(byId("research-schedule-interval").value),
+        confirm: true,
+      }),
+    });
+    byId("research-schedule-form").reset();
+    setStatus("research-status", "Scheduled research created.");
+    await loadResearchDashboard();
+  } catch (error) {
+    setStatus("research-status", error.message, true);
+  }
+}
+
 function showMediaResult(value) {
   byId("media-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
@@ -1325,6 +1416,8 @@ function bindEvents() {
   byId("automation-stop").addEventListener("click", () => automationAction("stop"));
   byId("research-run").addEventListener("click", () => runResearch(false));
   byId("research-fetch").addEventListener("click", () => runResearch(true));
+  byId("research-schedule-form").addEventListener("submit", createResearchSchedule);
+  byId("research-schedules-refresh").addEventListener("click", loadResearchDashboard);
   byId("backup-create").addEventListener("click", createBackup);
   byId("backup-refresh").addEventListener("click", loadBackups);
   byId("media-tts").addEventListener("click", () => mediaAction("tts"));
@@ -1352,6 +1445,7 @@ async function init() {
     loadMemories(),
     loadKnowledge(),
     loadTaskDashboard(),
+    loadResearchDashboard(),
     loadMediaStatus(),
     loadProposals(),
     loadBackups(),

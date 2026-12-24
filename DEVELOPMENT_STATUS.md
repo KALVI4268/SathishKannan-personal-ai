@@ -88,6 +88,13 @@
 - Rule-based autonomous task planner with safe command and manual steps.
 - Auto plan button in the Tasks interface; every execution step still requires owner approval.
 
+### Autonomy batch 3
+
+- Owner-confirmed scheduled research jobs with persistent SQLite storage and interval controls.
+- Automatic public-web research runs save local Markdown reports with sources, verification labels, and disclaimers.
+- Research schedules, run-now, delete, and saved-report viewing in the Research interface panel.
+- Report files use validated names; path traversal is blocked. Reports stay on the local machine.
+
 ## Remaining work
 
 - Phase 7 remains excluded by owner.
@@ -106,7 +113,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **57 passed, 1 warning in 2.62s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **64 passed, 1 warning in 2.59s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
