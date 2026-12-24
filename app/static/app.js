@@ -77,7 +77,11 @@ async function readNdjson(response, onItem) {
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  byId("theme-toggle").textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  const toggle = byId("theme-toggle");
+  toggle.textContent = theme === "dark" ? "☀️" : "🌙";
+  const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  toggle.setAttribute("aria-label", label);
+  toggle.title = label;
 }
 
 function initTheme() {

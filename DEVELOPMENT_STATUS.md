@@ -157,6 +157,7 @@
 - Page scrolling is locked so the left sidebar and right content no longer scroll together; each region scrolls independently.
 - The sidebar is fixed with only the navigation scrolling internally, while the brand, search, and footer stay visible.
 - The sidebar is more compact, and a search box with a magnifier icon filters menu items instantly, including group labels.
+- Dark mode and collapse controls are compact icon buttons at the top of the sidebar, with the theme icon reflecting the current mode; only the Ollama status remains in the footer.
 
 ## Remaining work
 

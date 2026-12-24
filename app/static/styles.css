@@ -805,3 +805,20 @@ main {
   padding-left: 30px;
   font-size: 13px;
 }
+
+/* Sidebar tools: icon buttons at the top instead of bottom buttons */
+.sidebar-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sidebar-tools .icon-button {
+  padding: 6px 9px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+}
