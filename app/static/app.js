@@ -106,10 +106,62 @@ function showWelcome() {
   container.append(welcome);
 }
 
+function escapeHtml(value) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderMarkdown(value) {
+  const codeBlocks = [];
+  const source = value.replace(/```([^\n`]*)\n?([\s\S]*?)```/g, (match, language, code) => {
+    const index = codeBlocks.push(`<pre><code>${escapeHtml(code)}</code></pre>`) - 1;
+    return `\n@@CODEBLOCK${index}@@\n`;
+  });
+  let html = escapeHtml(source);
+  html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  html = html.replace(/\n/g, "<br>");
+  html = html.replace(/@@CODEBLOCK(\d+)@@/g, (match, index) => codeBlocks[Number(index)] || match);
+  return html;
+}
+
+function setMessageContent(element, role, content) {
+  if (role === "assistant") {
+    element.innerHTML = renderMarkdown(content);
+  } else {
+    element.textContent = content;
+  }
+}
+
 function messageBubble(role, content) {
   const bubble = makeElement("div", `message ${role}`);
   const label = role === "user" ? "You" : state.settings?.ai_name || "AI";
-  bubble.append(makeElement("span", "message-label", label), makeElement("span", "message-content", content));
+  const text = makeElement("span", "message-content");
+  setMessageContent(text, role, content);
+  bubble.append(makeElement("span", "message-label", label), text);
+  if (role === "assistant") {
+    const copy = makeElement("button", "message-copy secondary", "Copy");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      const value = bubble.querySelector(".message-content").textContent;
+      try {
+        await navigator.clipboard.writeText(value);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Copy failed";
+      }
+      setTimeout(() => {
+        copy.textContent = "Copy";
+      }, 1500);
+    });
+    bubble.append(copy);
+  }
   return bubble;
 }
 
@@ -426,7 +478,7 @@ async function sendMessage() {
       const piece = item.message?.content || "";
       if (piece) {
         assistant.content += piece;
-        assistantView.text.textContent = assistant.content;
+        setMessageContent(assistantView.text, "assistant", assistant.content);
         byId("messages").scrollTop = byId("messages").scrollHeight;
       }
     });

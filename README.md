@@ -52,7 +52,7 @@ The launch script binds the server to `127.0.0.1`; do not change it to `0.0.0.0`
 
 ## Usage
 
-- **Chat:** select an installed model and a mode, type a message, and press Enter. Shift+Enter inserts a new line. Use **Stop** to cancel generation. Enable **Use memory** for optional RAG retrieval.
+- **Chat:** select an installed model and a mode, type a message, and press Enter. Shift+Enter inserts a new line. Use **Stop** to cancel generation. Assistant messages support safe Markdown rendering and include a **Copy** button. Enable **Use memory** for optional RAG retrieval.
 - **History:** open or delete locally saved conversations.
 - **Memory:** add, edit, search, delete, and export personal memory.
 - **Knowledge:** add, edit, search, and delete local knowledge items.
