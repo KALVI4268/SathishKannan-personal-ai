@@ -165,6 +165,13 @@ class ResearchUrlRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
 
 
+class ResearchScheduleCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    query: str = Field(min_length=1, max_length=500)
+    interval_seconds: int = Field(default=3600, ge=30, le=604800)
+    confirm: bool = False
+
+
 class MediaTextRequest(BaseModel):
     text: str = Field(min_length=1, max_length=10000)
     confirm: bool = False

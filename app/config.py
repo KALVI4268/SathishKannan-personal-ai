@@ -16,6 +16,8 @@ TASK_DB_PATH = DATA_DIR / "tasks.db"
 MEDIA_DIR = DATA_DIR / "media"
 EVALUATION_DB_PATH = DATA_DIR / "evaluation.db"
 ACTIVITY_LOG_PATH = DATA_DIR / "activity.log"
+RESEARCH_DB_PATH = DATA_DIR / "research.db"
+RESEARCH_REPORT_DIR = DATA_DIR / "research_reports"
 
 
 class SettingsStore:

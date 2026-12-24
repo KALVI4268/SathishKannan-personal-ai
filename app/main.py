@@ -4,14 +4,14 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import ollama
 from app.activity import ActivityLog
 from app.backup import BackupScheduler, BackupService
 from app.catalog import MODEL_CATALOG, MODEL_IDS
-from app.config import ACTIVITY_LOG_PATH, BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, MEDIA_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
+from app.config import ACTIVITY_LOG_PATH, BASE_DIR, BACKUP_DIR, DATA_DIR, DB_PATH, DOCUMENT_DIR, EVALUATION_DB_PATH, MEDIA_DIR, RESEARCH_DB_PATH, RESEARCH_REPORT_DIR, SETTINGS_PATH, TASK_DB_PATH, SettingsStore
 from app.coding import CodingService
 from app.database import Database
 from app.documents import MAX_FILE_BYTES, DocumentService
@@ -20,6 +20,7 @@ from app.hardware import detect_hardware
 from app.media import MediaService
 from app.planner import TaskPlanner
 from app.research import ResearchService
+from app.research_schedule import ResearchScheduleRunner, ResearchScheduleService
 from app.tasks import AutomationService, TaskService
 from app.schemas import (
     AppSettings,
@@ -46,6 +47,7 @@ from app.schemas import (
     ProposalCreateRequest,
     ResearchLogRequest,
     ResearchQueryRequest,
+    ResearchScheduleCreateRequest,
     ResearchUrlRequest,
     ScheduleCreateRequest,
     TaskCreateRequest,
@@ -62,9 +64,11 @@ from app.schemas import (
 async def lifespan(app: FastAPI):
     automation_service.start()
     backup_scheduler.start()
+    research_schedule_runner.start()
     yield
     automation_service.stop()
     backup_scheduler.stop()
+    research_schedule_runner.stop()
 
 
 app = FastAPI(title="Sathish AI", version="0.9.0", lifespan=lifespan)
@@ -76,6 +80,8 @@ task_service = TaskService(TASK_DB_PATH, coding_service)
 task_planner = TaskPlanner()
 automation_service = AutomationService(task_service)
 research_service = ResearchService()
+research_schedule_service = ResearchScheduleService(RESEARCH_DB_PATH, RESEARCH_REPORT_DIR, research_service)
+research_schedule_runner = ResearchScheduleRunner(research_schedule_service)
 media_service = MediaService(MEDIA_DIR)
 evaluation_service = EvaluationService(EVALUATION_DB_PATH)
 backup_service = BackupService(DATA_DIR, BACKUP_DIR)
@@ -554,6 +560,60 @@ async def research_run(payload: ResearchQueryRequest) -> dict:
         return await research_service.run_research(payload.query.strip())
     except Exception as error:
         raise research_error(error)
+
+
+def research_schedule_error(error: Exception) -> HTTPException:
+    status_code = 404 if isinstance(error, FileNotFoundError) else 400
+    return HTTPException(status_code=status_code, detail=str(error))
+
+
+@app.post("/api/research/schedules", status_code=201)
+def create_research_schedule(payload: ResearchScheduleCreateRequest) -> dict:
+    try:
+        return research_schedule_service.create_schedule(
+            payload.name.strip(), payload.query.strip(), payload.interval_seconds, payload.confirm
+        )
+    except Exception as error:
+        raise research_schedule_error(error)
+
+
+@app.get("/api/research/schedules")
+def list_research_schedules() -> list[dict]:
+    return research_schedule_service.list_schedules()
+
+
+@app.delete("/api/research/schedules/{schedule_id}")
+def delete_research_schedule(schedule_id: int) -> dict:
+    if not research_schedule_service.delete_schedule(schedule_id):
+        raise HTTPException(status_code=404, detail="Research schedule not found.")
+    return {"status": "deleted", "id": schedule_id}
+
+
+@app.post("/api/research/schedules/{schedule_id}/run")
+async def run_research_schedule(schedule_id: int) -> dict:
+    try:
+        return await research_schedule_service.run_schedule(schedule_id)
+    except Exception as error:
+        raise research_schedule_error(error)
+
+
+@app.get("/api/research/runs")
+def list_research_runs() -> list[dict]:
+    return research_schedule_service.list_runs()
+
+
+@app.get("/api/research/reports")
+def list_research_reports() -> list[dict]:
+    return research_schedule_service.list_reports()
+
+
+@app.get("/api/research/reports/{filename}")
+def get_research_report(filename: str) -> PlainTextResponse:
+    try:
+        content = research_schedule_service.read_report(filename)
+    except Exception as error:
+        raise research_schedule_error(error)
+    return PlainTextResponse(content, media_type="text/markdown; charset=utf-8")
 
 
 def media_error(error: Exception) -> HTTPException:

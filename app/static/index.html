@@ -260,6 +260,20 @@
         </div>
         <div id="research-status" class="status-line"></div>
         <pre id="research-result" class="document-result"></pre>
+        <h3>Scheduled research</h3>
+        <p>Automatic research fetches public web pages only and saves Markdown reports locally. Creation requires your confirmation.</p>
+        <form id="research-schedule-form" class="settings-form">
+          <label>Name <input id="research-schedule-name" maxlength="200" required></label>
+          <label>Query <input id="research-schedule-query" maxlength="500" required></label>
+          <label>Interval seconds <input id="research-schedule-interval" type="number" value="3600" min="30" max="604800"></label>
+          <div class="form-actions full-field"><button type="submit" class="primary">Create scheduled research</button></div>
+        </form>
+        <div class="form-actions">
+          <button id="research-schedules-refresh" class="secondary">Refresh schedules and reports</button>
+        </div>
+        <div id="research-schedule-list" class="card-list"></div>
+        <h3>Saved reports</h3>
+        <div id="research-report-list" class="card-list"></div>
       </section>
       <section id="view-media" class="view">
         <div class="panel-header">
