@@ -31,6 +31,7 @@ from app.voice import VoiceCommandService
 from app.schemas import (
     AppSettings,
     BackupRestoreRequest,
+    ChatMessage,
     ChatRequest,
     ConversationCreate,
     DocumentBatchRequest,
@@ -277,6 +278,13 @@ def get_conversation_messages(conversation_id: int) -> list[dict]:
     if not database.get_conversation(conversation_id):
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return database.get_messages(conversation_id)
+
+
+@app.post("/api/conversations/{conversation_id}/messages", status_code=201)
+def append_conversation_message(conversation_id: int, payload: ChatMessage) -> dict:
+    if not database.get_conversation(conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return database.add_message(conversation_id, payload.role, payload.content)
 
 
 @app.delete("/api/conversations/{conversation_id}")
