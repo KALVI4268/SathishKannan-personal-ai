@@ -760,6 +760,32 @@ async function extractPdfImages() {
   }
 }
 
+async function parsePdfQuestions() {
+  const path = byId("document-path").value.trim();
+  if (!path) {
+    setStatus("document-status", "Enter the PDF path first.", true);
+    return;
+  }
+  try {
+    setStatus("document-status", "Extracting questions and answers from PDF...");
+    const response = await request("/api/documents/parse-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path, ocr: false }),
+    });
+    const data = await response.json();
+    showDocumentResult(data);
+    const blank = data.rows.filter((row) => !row[5]).length;
+    setStatus(
+      "document-status",
+      `Extracted ${data.rows.length} question(s); ${data.skipped || 0} image-based question(s) skipped; ${blank} row(s) need answer review.`,
+      blank > 0,
+    );
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
 function initQuickMenu() {
   const toggle = byId("quick-plus");
   const menu = byId("quick-menu");
@@ -1913,6 +1939,7 @@ function bindEvents() {
   byId("document-search-button").addEventListener("click", searchDocuments);
   byId("document-summarize").addEventListener("click", summarizeDocument);
   byId("document-parse").addEventListener("click", parseDocumentQuestions);
+  byId("document-parse-pdf").addEventListener("click", parsePdfQuestions);
   byId("document-extract-images").addEventListener("click", extractPdfImages);
   initQuickMenu();
   byId("workspace-list").addEventListener("click", workspaceList);

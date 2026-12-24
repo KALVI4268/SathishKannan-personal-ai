@@ -33,6 +33,13 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_TEXT_CHARS = 50000
 MAX_BATCH_FILES = 20
 
+EXAM_HEADER_FOOTER = re.compile(
+    r"(Test Date|Test Time|^Subject\b|Section\s*:|Correct Answer will carry|Incorrect Answer|"
+    r"Options shown in green|Chosen option|Negative mark|^\*\s*Note)",
+    re.IGNORECASE,
+)
+EXAM_QUESTION_MARKER = re.compile(r"^(?:Q\.\s*\d+|\d+[.)])", re.IGNORECASE)
+
 
 class DocumentService:
     def __init__(self, root: str | Path):
@@ -294,6 +301,192 @@ class DocumentService:
         if not rows:
             raise ValueError("No complete questions found.")
         return rows
+
+    def parse_exam_questions(self, text: str) -> list[dict]:
+        header_footer = EXAM_HEADER_FOOTER
+        blocks = []
+        current = None
+        awaiting = False
+
+        def flush() -> None:
+            nonlocal current
+            if current is not None and len(current["options"]) == 4 and all(current["options"].values()):
+                blocks.append(current)
+            current = None
+
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line or header_footer.search(line):
+                continue
+            question_match = re.match(r"^(?:Q\.\s*(\d+)|(\d+)[.)])\s*(.*)$", line, re.IGNORECASE)
+            if question_match:
+                flush()
+                number = question_match.group(1) or question_match.group(2)
+                current = {
+                    "number": int(number),
+                    "question": question_match.group(3).strip(),
+                    "options": {},
+                    "answer": "",
+                }
+                awaiting = False
+                continue
+            if current is None:
+                continue
+            if re.fullmatch(r"Ans\.?", line, re.IGNORECASE):
+                awaiting = True
+                continue
+            answer_match = re.match(r"^(?:Answer|Ans)\s*[:.-]\s*([A-D1-4])\b", line, re.IGNORECASE)
+            if answer_match:
+                current["answer"] = answer_match.group(1).upper()
+                awaiting = False
+                continue
+            option_match = re.match(r"^([A-D])[.)]\s*(.*)$", line, re.IGNORECASE)
+            if option_match:
+                current["options"][option_match.group(1).upper()] = option_match.group(2).strip()
+                awaiting = False
+                continue
+            if current["options"]:
+                last_letter = next(reversed(current["options"]))
+                current["options"][last_letter] = f"{current['options'][last_letter]} {line}".strip()
+            else:
+                current["question"] = f"{current['question']} {line}".strip()
+        flush()
+        return blocks
+
+    def count_exam_questions(self, text: str) -> int:
+        count = 0
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line or EXAM_HEADER_FOOTER.search(line):
+                continue
+            if EXAM_QUESTION_MARKER.match(line):
+                count += 1
+        return count
+
+    @staticmethod
+    def _color_kind(char: dict) -> str:
+        color = char.get("non_stroking_color")
+        if not isinstance(color, (tuple, list)) or len(color) < 3:
+            return "other"
+        red, green, blue = (float(value) for value in color[:3])
+        if green > 0.5 and red < 0.5 and blue < 0.5:
+            return "green"
+        if red > 0.6 and green < 0.4 and blue < 0.4:
+            return "red"
+        if max(red, green, blue) < 0.5:
+            return "dark"
+        return "other"
+
+    def _colored_lines(self, page) -> list[dict]:
+        rows = []
+        for char in sorted(page.chars, key=lambda item: (item["top"], item["x0"])):
+            if rows and abs(char["top"] - rows[-1][0]["top"]) <= 2:
+                rows[-1].append(char)
+            else:
+                rows.append([char])
+        lines = []
+        for chars in rows:
+            chars.sort(key=lambda item: item["x0"])
+            lines.append(
+                {
+                    "text": "".join(char["text"] for char in chars),
+                    "kinds": [self._color_kind(char) for char in chars],
+                }
+            )
+        return lines
+
+    @staticmethod
+    def _resolve_question_number(digits: str, valid_numbers: set[int] | None) -> int | None:
+        if valid_numbers is None:
+            return int(digits)
+        number = int(digits)
+        if number in valid_numbers:
+            return number
+        maximum = max(valid_numbers) if valid_numbers else 0
+        while len(digits) > 1 and number > maximum:
+            digits = digits[:-1]
+            number = int(digits)
+            if number in valid_numbers:
+                return number
+        return None
+
+    def answers_from_colored_lines(self, lines: list[dict], valid_numbers: set[int] | None = None) -> dict:
+        answers = {}
+        current = None
+        awaiting = False
+        for line in lines:
+            text = line["text"]
+            stripped = text.strip()
+            if not stripped:
+                continue
+            question_match = re.match(r"^Q\.\s*(\d+)", stripped)
+            if question_match:
+                current = self._resolve_question_number(question_match.group(1), valid_numbers)
+                awaiting = False
+                continue
+            if re.match(r"^Ans\.?", stripped, re.IGNORECASE):
+                awaiting = current is not None
+            if not awaiting or current is None:
+                continue
+            for match in re.finditer(r"([A-D])\.\s*", text):
+                index = match.start()
+                if index < len(line["kinds"]) and line["kinds"][index] == "green":
+                    answers[current] = match.group(1)
+        return answers
+
+    def extract_answer_colors(self, path: Path, valid_numbers: set[int] | None = None) -> dict:
+        try:
+            import pdfplumber
+        except ImportError as error:
+            raise RuntimeError("PDF answer detection needs pdfplumber. Reinstall requirements.txt.") from error
+        answers = {}
+        with pdfplumber.open(str(path)) as pdf:
+            for page in pdf.pages:
+                answers.update(self.answers_from_colored_lines(self._colored_lines(page), valid_numbers))
+        return answers
+
+    def extract_pdf_question_rows(self, path: str) -> dict:
+        file_path = self._resolve(path)
+        if file_path.suffix.lower() != ".pdf":
+            raise ValueError("PDF question extraction currently supports PDF files.")
+        text = self._read_pdf(file_path, ocr=False)
+        blocks = self.parse_exam_questions(text)
+        valid_numbers = {block["number"] for block in blocks}
+        try:
+            answers = self.extract_answer_colors(file_path, valid_numbers)
+        except RuntimeError:
+            answers = {}
+        rows = []
+        missing_answers = 0
+        for block in blocks:
+            letter = answers.get(block["number"], "") or block["answer"]
+            if letter in {"A", "B", "C", "D"}:
+                answer_number = str(ord(letter) - ord("A") + 1)
+            elif letter in {"1", "2", "3", "4"}:
+                answer_number = letter
+            else:
+                answer_number = ""
+            if not answer_number:
+                missing_answers += 1
+            rows.append(
+                [
+                    block["question"],
+                    block["options"]["A"],
+                    block["options"]["B"],
+                    block["options"]["C"],
+                    block["options"]["D"],
+                    answer_number,
+                ]
+            )
+        if not rows:
+            raise ValueError("No complete questions found in this PDF.")
+        total_questions = self.count_exam_questions(text)
+        return {
+            "rows": rows,
+            "total": len(blocks),
+            "skipped": max(0, total_questions - len(blocks)),
+            "missing_answers": missing_answers,
+        }
 
     def write_excel(self, rows: list[list[str]], output_name: str, question_format: bool = False) -> str:
         if not rows:
