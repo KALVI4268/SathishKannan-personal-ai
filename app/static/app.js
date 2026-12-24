@@ -698,8 +698,101 @@ async function addKnowledge(event) {
   }
 }
 
+function renderQuestionTable(rows) {
+  const container = byId("document-questions");
+  container.replaceChildren();
+  if (!rows.length) {
+    container.append(makeElement("p", "", "No questions parsed."));
+    return;
+  }
+  const table = makeElement("table", "question-table");
+  const header = makeElement("tr", "");
+  for (const title of ["#", "Question", "Option 1", "Option 2", "Option 3", "Option 4", "Answer"]) {
+    header.append(makeElement("th", "", title));
+  }
+  table.append(header);
+  rows.forEach((row, index) => {
+    const line = makeElement("tr", "");
+    line.append(makeElement("td", "", String(index + 1)));
+    for (let column = 0; column < 5; column += 1) {
+      line.append(makeElement("td", "", String(row[column] ?? "")));
+    }
+    line.append(makeElement("td", "answer-cell", String(row[5] ?? "")));
+    table.append(line);
+  });
+  container.append(table);
+}
+
 function showDocumentResult(value) {
   byId("document-result").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  if (value && Array.isArray(value.rows)) renderQuestionTable(value.rows);
+}
+
+async function extractPdfImages() {
+  const path = byId("document-path").value.trim();
+  if (!path) {
+    setStatus("document-status", "Enter the PDF path first.", true);
+    return;
+  }
+  try {
+    setStatus("document-status", "Extracting images...");
+    const response = await request("/api/documents/extract-images", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+    });
+    const data = await response.json();
+    const container = byId("document-images");
+    container.replaceChildren();
+    for (const item of data.files) {
+      const card = makeElement("div", "card");
+      const image = makeElement("img", "", "");
+      image.src = `/api/documents/extracted-image?path=${encodeURIComponent(item)}`;
+      image.alt = item;
+      image.style.maxWidth = "240px";
+      card.append(image, makeElement("p", "", item));
+      container.append(card);
+    }
+    if (!data.files.length) container.append(makeElement("p", "", "No embedded images found in this PDF."));
+    setStatus("document-status", `Extracted ${data.files.length} image(s).`);
+  } catch (error) {
+    setStatus("document-status", error.message, true);
+  }
+}
+
+function initQuickMenu() {
+  const toggle = byId("quick-plus");
+  const menu = byId("quick-menu");
+  toggle.addEventListener("click", (event) => {
+    event.stopPropagation();
+    menu.hidden = !menu.hidden;
+  });
+  document.addEventListener("click", () => {
+    menu.hidden = true;
+  });
+  menu.addEventListener("click", (event) => event.stopPropagation());
+  menu.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("click", () => {
+      menu.hidden = true;
+      const action = button.dataset.action;
+      if (action === "upload-pdf") {
+        showView("files");
+        byId("document-upload").click();
+      } else if (action === "new-chat") {
+        byId("new-chat").click();
+      } else if (action === "math") {
+        showView("math");
+      } else if (action === "dashboard") {
+        showView("dashboard");
+      } else if (action === "media-image") {
+        showView("media");
+        byId("image-prompt").focus();
+      } else if (action === "media-voice") {
+        showView("media");
+        byId("voice-command-text").focus();
+      }
+    });
+  });
 }
 
 async function uploadDocument() {
@@ -1820,6 +1913,8 @@ function bindEvents() {
   byId("document-search-button").addEventListener("click", searchDocuments);
   byId("document-summarize").addEventListener("click", summarizeDocument);
   byId("document-parse").addEventListener("click", parseDocumentQuestions);
+  byId("document-extract-images").addEventListener("click", extractPdfImages);
+  initQuickMenu();
   byId("workspace-list").addEventListener("click", workspaceList);
   byId("workspace-load").addEventListener("click", workspaceRead);
   byId("workspace-preview").addEventListener("click", workspacePreview);

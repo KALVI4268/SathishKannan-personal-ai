@@ -417,6 +417,22 @@ def extract_images(payload: DocumentImagesRequest) -> dict:
         raise document_error(error)
 
 
+@app.get("/api/documents/extracted-image")
+def extracted_image(path: str) -> FileResponse:
+    try:
+        root = (DOCUMENT_DIR / "extracted").resolve()
+        candidate = (DOCUMENT_DIR / path).resolve()
+        if root not in candidate.parents:
+            raise ValueError("Image path must stay inside the extracted folder.")
+        if candidate.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}:
+            raise ValueError("Unsupported image type.")
+        if not candidate.is_file():
+            raise FileNotFoundError("Image not found.")
+        return FileResponse(candidate)
+    except Exception as error:
+        raise document_error(error)
+
+
 def coding_error(error: Exception) -> HTTPException:
     status_code = 404 if isinstance(error, FileNotFoundError) else 400
     return HTTPException(status_code=status_code, detail=str(error))

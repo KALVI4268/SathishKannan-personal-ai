@@ -501,3 +501,126 @@ textarea {
     justify-content: flex-end;
   }
 }
+
+/* UI refresh: grouped navigation, quick actions, and colorful professional accents */
+.nav-group {
+  display: block;
+  margin: 14px 4px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.main-nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.main-nav button.active {
+  background: linear-gradient(135deg, var(--primary), #a855f7);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.brand .logo {
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: #ffffff;
+  border-radius: 12px;
+}
+
+.topbar h1 {
+  background: linear-gradient(90deg, var(--primary), #a855f7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.local-badge {
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: #ffffff;
+  border: none;
+}
+
+button.primary {
+  background: linear-gradient(135deg, var(--primary), #9333ea);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.message.assistant {
+  background: linear-gradient(135deg, var(--panel-alt), var(--panel));
+}
+
+.quick-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.quick-menu-list {
+  position: absolute;
+  bottom: 110%;
+  left: 0;
+  z-index: 20;
+  min-width: 200px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quick-menu-list[hidden] {
+  display: none;
+}
+
+.quick-menu-list button {
+  text-align: left;
+  border: none;
+  background: transparent;
+}
+
+.quick-menu-list button:hover {
+  background: var(--panel-alt);
+}
+
+.question-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.question-table th,
+.question-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.question-table th {
+  background: var(--panel-alt);
+}
+
+.question-table .answer-cell {
+  font-weight: 700;
+  color: var(--success);
+}

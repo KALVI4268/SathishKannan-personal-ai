@@ -131,6 +131,14 @@
 - Photo to LaTeX through the optional pix2tex package (`requirements-math.txt`), disabled by default and gated behind a 16 GB RAM recommendation; typing and rendering work without it.
 - Settings checkbox to enable external AI image generation for natural or photorealistic images; each generation still requires owner confirmation because prompts leave the computer.
 
+### UI/UX refresh and PDF rendering
+
+- Sidebar navigation grouped into Conversation, Tools, Knowledge, and System sections with icons and gradient active states.
+- Chat composer quick-actions plus menu for upload PDF, new chat, math workspace, image generation, voice commands, and dashboard.
+- Colorful professional refresh: gradient brand, title, badges, buttons, card hover effects, and assistant bubble accents in light and dark themes.
+- Parsed questions render as a formatted table with options and answers in the Files panel.
+- PDF embedded images can be extracted and viewed in a local gallery through a validated image-serving endpoint that blocks path escapes and non-image files.
+
 ## Remaining work
 
 - Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
@@ -151,7 +159,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **102 passed, 1 warning in 4.87s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **103 passed, 1 warning in 4.49s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.
