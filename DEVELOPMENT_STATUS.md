@@ -145,6 +145,13 @@
 - Chat commands: `/image <prompt>` generates an image and shows it inside the conversation, and `/math <latex>` renders KaTeX inside the conversation.
 - Commands persist to the conversation through a new messages append endpoint, and assistant messages support safe local `/api/` image markdown.
 
+### Professional UI audit
+
+- Math preview uses a dedicated container without the fixed-height scrollbox, and KaTeX sizes use higher-specificity rules so the vendored stylesheet cannot shrink rendered formulas.
+- A global math size slider (100 to 220 percent) in the Math panel persists in local storage and adjusts rendering in chat and the Math panel alike.
+- The pix2tex-disabled photo-to-LaTeX message now appears as info with hardware guidance instead of an error.
+- Thin themed scrollbars, visible focus outlines, button press feedback, placeholder colors, zebra question-table rows, rounded gallery images, and reduced-motion support.
+
 ## Remaining work
 
 - Windows compatibility: coding workspace API responses now use forward-slash relative paths on all platforms, fixing Windows path separator test failures.
@@ -165,7 +172,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **110 passed, 1 warning**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **110 passed, 1 warning in 4.81s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.

@@ -624,3 +624,123 @@ button.primary {
   font-weight: 700;
   color: var(--success);
 }
+
+/* Professional audit: math rendering, scrollbars, focus, and interaction polish */
+:root {
+  --math-scale: 1;
+}
+
+body {
+  line-height: 1.5;
+}
+
+::selection {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-color: var(--primary);
+}
+
+button {
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.panel-header h2 {
+  font-size: 22px;
+}
+
+/* Math rendering: readable sizes everywhere, adjustable through --math-scale */
+body .katex {
+  font-size: calc(1.1em * var(--math-scale));
+}
+
+body .katex-display {
+  margin: 0.5em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+body .katex-display > .katex {
+  font-size: calc(1.3em * var(--math-scale));
+  white-space: normal;
+}
+
+.message-content .katex-display {
+  padding: 2px 0;
+}
+
+.math-preview {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  min-height: 96px;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.math-scale-row .math-scale-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.math-scale-control input[type="range"] {
+  flex: 1;
+  padding: 0;
+  accent-color: var(--primary);
+}
+
+.card img {
+  border-radius: 8px;
+}
+
+.question-table tr:nth-child(even) td {
+  background: var(--panel-alt);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
