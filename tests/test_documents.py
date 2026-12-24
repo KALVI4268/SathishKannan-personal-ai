@@ -76,3 +76,80 @@ def test_save_upload_validates_and_sanitizes(tmp_path):
         service.save_upload("bad.exe", b"bad")
     with pytest.raises(ValueError):
         service.save_upload("empty.pdf", b"")
+
+
+RRB_SAMPLE = """Test Date 07/05/2026
+Subject RRB NTPC UnderGraduate CBT I
+Q.1 A dealer sells a product at 15% profit and gains.
+Find the cost price.
+Ans
+ A. ₹1,400
+B. ₹1,800
+C. ₹2,000
+D. ₹1,200
+Q.2 Empty image question
+Ans
+ A. 
+B. 
+C. 
+D. 
+Q.3 Another question
+Ans
+ A. one
+B. two
+C. three
+D. four
+"""
+
+
+def test_parse_exam_questions_rrb_format():
+    service = DocumentService.__new__(DocumentService)
+    blocks = service.parse_exam_questions(RRB_SAMPLE)
+    assert [block["number"] for block in blocks] == [1, 3]
+    assert blocks[0]["question"].startswith("A dealer sells")
+    assert "Find the cost price." in blocks[0]["question"]
+    assert blocks[0]["options"]["B"] == "₹1,800"
+    assert all(blocks[0]["options"].values())
+
+
+def test_parse_exam_questions_numeric_answer_format():
+    service = DocumentService.__new__(DocumentService)
+    text = "1. What is 2+2?\nA) 3\nB) 4\nC) 5\nD) 6\nAnswer: B\n"
+    blocks = service.parse_exam_questions(text)
+    assert len(blocks) == 1
+    assert blocks[0]["answer"] == "B"
+    assert blocks[0]["options"]["B"] == "4"
+
+
+def test_count_exam_questions_skips_headers():
+    service = DocumentService.__new__(DocumentService)
+    assert service.count_exam_questions(RRB_SAMPLE) == 3
+
+
+def test_color_kind_classification():
+    assert DocumentService._color_kind({"non_stroking_color": (0.25, 0.78, 0.29)}) == "green"
+    assert DocumentService._color_kind({"non_stroking_color": (0.96, 0.09, 0.09)}) == "red"
+    assert DocumentService._color_kind({"non_stroking_color": (0.14, 0.14, 0.14)}) == "dark"
+    assert DocumentService._color_kind({"non_stroking_color": None}) == "other"
+
+
+def test_answers_from_colored_lines_with_merged_ans():
+    service = DocumentService.__new__(DocumentService)
+    lines = [
+        {"text": "Q.1 First question", "kinds": ["dark"] * 18},
+        {"text": "AnsA. wrong", "kinds": ["dark"] * 3 + ["red"] * 8},
+        {"text": "B. right", "kinds": ["green"] * 8},
+        {"text": "C. wrong", "kinds": ["red"] * 8},
+        {"text": "D. wrong", "kinds": ["red"] * 8},
+    ]
+    answers = service.answers_from_colored_lines(lines, {1})
+    assert answers == {1: "B"}
+
+
+def test_resolve_question_number_artifacts():
+    valid = set(range(1, 101)) - {5, 19, 26}
+    assert DocumentService._resolve_question_number("11", valid) == 11
+    assert DocumentService._resolve_question_number("112", valid) == 11
+    assert DocumentService._resolve_question_number("19", valid) is None
+    assert DocumentService._resolve_question_number("5", valid) is None
+    assert DocumentService._resolve_question_number("100", valid) == 100

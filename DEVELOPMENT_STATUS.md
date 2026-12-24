@@ -138,6 +138,7 @@
 - Colorful professional refresh: gradient brand, title, badges, buttons, card hover effects, and assistant bubble accents in light and dark themes.
 - Parsed questions render as a formatted table with options and answers in the Files panel.
 - PDF embedded images can be extracted and viewed in a local gallery through a validated image-serving endpoint that blocks path escapes and non-image files.
+- Exam PDF question extraction with answers: `Q.n`/`Ans`/option formats are parsed, and correct options are detected from green text colors through pdfplumber. Verified on a real RRB NTPC paper: 97 of 100 questions extracted with answers, 3 image-based questions skipped, and spot-checked answers matched the mathematics.
 
 ## Remaining work
 
@@ -159,7 +160,7 @@
 
 ## Test results
 
-- `python -m pytest -q`: **103 passed, 1 warning in 4.49s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
+- `python -m pytest -q`: **109 passed, 1 warning in 4.61s**. The warning is a Starlette TestClient deprecation notice, not a test failure.
 - Python `compileall`, JavaScript `node --check`, and Markdown safety smoke test: passed.
 - Phase 1 loopback smoke test passed for `/`, `/api/health`, and `/api/hardware`.
 - Windows batch scripts and real Ollama model inference were not run in the Linux development sandbox.

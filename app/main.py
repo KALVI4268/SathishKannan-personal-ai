@@ -401,6 +401,14 @@ def parse_questions(payload: DocumentQuestionsRequest) -> dict:
         raise document_error(error)
 
 
+@app.post("/api/documents/parse-pdf")
+def parse_pdf_questions(payload: DocumentProcessRequest) -> dict:
+    try:
+        return document_service.extract_pdf_question_rows(payload.path)
+    except Exception as error:
+        raise document_error(error)
+
+
 @app.post("/api/documents/excel")
 def create_excel(payload: ExcelRequest) -> dict:
     try:
